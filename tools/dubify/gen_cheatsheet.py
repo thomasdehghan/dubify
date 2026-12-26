@@ -30,8 +30,6 @@ def btn(x, y, name, what, col=PAPER, w=118):
 knob(180, 320, 'MASTER', 'volume'); knob(400, 320, 'SELECT', 'sweep filter', GREEN)
 knob(180, 530, 'PRESETS', 'tempo', GOLD); knob(400, 530, 'ALGORITHM', 'kit', RED)
 btn(140, 700, 'OCT-', 'second bank,\noctave'); btn(440, 700, 'OCT+', 'second bank,\noctave')
-d.text((290, 688), 'both:', font=tb(22), fill=GOLD, anchor='mm')
-d.text((290, 716), 'groovebox', font=tb(22), fill=GOLD, anchor='mm')
 
 shot = Image.open('docs/dubify/screen.png').resize((480, 480), Image.NEAREST)
 im.paste(shot, (590, 250)); d.rounded_rectangle([582, 242, 1078, 738], radius=20, outline=GREY, width=8)

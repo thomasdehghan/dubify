@@ -1,34 +1,40 @@
 # dubify 0.1: what is tested and what is not
 
-## Tested, on a computer
-- **Sound core** (`app/dubify/dub.c`): 31 measurements. Kills, filter, echo timing, boiling over stays
-  bounded, hold, cut, push, spring decay, phaser, every machine sound. `make -C tests/dubify core`
-- **The whole app in M-VAVE's simulator**: the firmware's own app code with dubify hooked in. A script
-  plays keys, buttons and knobs, a riddim comes in as Bluetooth audio. Sound and screen are recorded.
+## Tested
+- **It builds.** GitHub builds the firmware with the JieLi toolchain 2.5.3 on every push
+  (`.github/workflows/firmware.yml`). The SDK's own checks pass: the image is 448,560 bytes of the
+  453,921 the layout allows, the heap left at run time is 167 KB (the SDK asks for at least 48 KB),
+  the sound code sits in RAM, Bluetooth and USB are linked. The official app alone is 453,640 bytes,
+  which is why dubify cannot sit next to the groovebox pages.
+- **Sound core** (`app/dubify/dub.c`): 31 measurements on a computer. Kills, filter, echo timing, boiling
+  over stays bounded, hold, cut, push, spring decay, phaser, every machine sound. `make -C tests/dubify core`
+- **The app in M-VAVE's simulator**: the firmware's own app code on a computer. A script plays keys,
+  buttons and knobs, a riddim comes in as Bluetooth audio. Sound and screen are recorded.
   `make -C tests/dubify show`
-- **Desk and groovebox**: OCT- and OCT+ together hand the panel over and back, the groovebox still draws
-  its own page. `make -C tests/dubify switch`
-- **The screen** draws the same picture in 16-row bands as in one piece.
-- **Compiles** with the web build's strict flags, and for a generic 32-bit target with the device's options.
+- **The screen** follows the distance from the centre without a table; the result is identical, pixel
+  for pixel, to the table it replaced.
 
 ## Not tested: everything on the FM-1 itself
-Nobody has built this with the JieLi toolchain or run it on an FM-1 yet. Open points, most likely first:
+Nobody has run this on an FM-1 yet. Open points, most likely first:
 
-1. **RAM.** dubify adds about 100 KB (the echo's tape is 52 KB of it, the sound core's code runs from RAM
-   as the SDK asks, about 16 KB). Whether FM1 Open has that much free is unknown. If the link fails:
-   lower `DUB_ECHO_MAX` in `app/dubify/dub.h` first.
-2. **Flash.** About 95 KB more (fonts 25 KB, polar tables 43 KB). If it does not fit: the polar tables
-   can be halved by symmetry.
-3. **Processing time.** The desk runs in the audio interrupt after the instrument's own render. With all
-   eight tracks busy it may overrun; FM1 Open then shows AUDIO OVERLOAD. Not measured.
+1. **Does it start.** A firmware that builds can still hang at power-on. Recovery: hold OCT- while
+   switching on, then install another firmware.
+2. **The newer flash chip.** FM-1s since autumn 2026 have a different flash chip. Whether the FM1 Open
+   SDK this is built on writes to it is not known here. If it does not, settings are lost at power-off
+   and later updates can fail until the firmware is replaced through download mode.
+3. **Processing time.** The desk runs in the audio interrupt after the engine's own render. Not measured.
 4. **Screen speed.** The speaker is redrawn up to twenty times a second. Not measured on the device.
 5. **Encoders.** PRESETS and ALGORITHM are taken to be encoder 6 and encoder 1. If they are swapped on
    the device, swap `E_PRESETS` and `E_ALGORITHM` in `app/dubify/dubify.c`.
 6. **Bluetooth.** The desk asks the SDK for Bluetooth audio at start. Pairing and playback are untested.
-7. **Installing and leaving.** From the original V15, from another firmware, and back again.
-8. **The GitHub build** (`.github/workflows/firmware.yml`) has never run. The silent install of the
-   JieLi toolchain is a guess.
+7. **What is left of the engine.** The official sound engine, MIDI and projects are still linked.
+   Notes arriving by MIDI should play its instruments through the desk, and PLAY should start the
+   pattern stored in the device. Neither has been tried. dubify has no page for Bluetooth MIDI pairing.
+8. **Installing and leaving.** From the original V15, from another firmware, and back again. Work saved
+   by another firmware may not survive.
+9. **The emulator.** [fm1-emulator](https://github.com/simonjohansson/fm1-emulator) runs `.fwsc` files on
+   a computer. dubify has not been tried in it.
 
 ## Before a release
-Build it, install it on a real FM-1 (both flash chips if possible), go through the list above, and only
-then tag a release and submit to The Firmware Hub.
+Install it on a real FM-1 (both flash chips if possible), go through the list above, and only then tag
+a release and submit to The Firmware Hub.

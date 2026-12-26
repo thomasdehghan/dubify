@@ -117,7 +117,7 @@ jobs:
           } | Tee-Object -FilePath out\package.log
           if ($failed) { throw $failed }
           Copy-Item build\dx7\generated\FM1_OFFICIAL_OPEN.fwsc out\dubify.fwsc
-          Copy-Item build\official-web -Destination out\web -Recurse
+          Copy-Item build\official-web\FM1-Official-Open-Source.html out\dubify-install.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:

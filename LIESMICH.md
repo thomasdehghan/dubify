@@ -2,15 +2,16 @@
 
 **Ein Dub-Pult für das M-VAVE FM-1.** Frei und offen.
 
-Alles, was das FM-1 spielt, läuft durch das Pult: seine eigenen acht Spuren, Musik vom Handy per
-Bluetooth, Ton vom Rechner per USB. Bass raus, die Snare ins Bandecho werfen, das Echo überkochen
-lassen, auf die Hallfeder schlagen, Sirene. Ein einziges Bild auf dem Bildschirm zeigt alles.
+Musik vom Handy per Bluetooth oder vom Rechner per USB abspielen und dubben: Bass raus, die Snare ins
+Bandecho werfen, das Echo überkochen lassen, auf die Hallfeder schlagen, Sirene. Ein einziges Bild auf
+dem Bildschirm zeigt alles. Solange dubify aufgespielt ist, ersetzt es die Groovebox des FM-1.
 
 ![der Bildschirm](docs/dubify/screen.png)
 
 > **Stand: 0.1, Beta, noch nicht auf einem echten FM-1 getestet.**
-> Klang, Bildschirm und Bedienung laufen und sind geprüft im Simulator von M-VAVE auf dem Rechner.
-> Ob es in Speicher und Rechenzeit des FM-1 passt, hat noch niemand gemessen. Lies
+> Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK. Klang,
+> Bildschirm und Bedienung sind im Simulator von M-VAVE auf dem Rechner geprüft. Auf einem FM-1 ist
+> sie noch nie gelaufen. Lies
 > [docs/dubify/STATUS.md](docs/dubify/STATUS.md), bevor du etwas aufspielst.
 
 English: [README.md](README.md)
@@ -26,9 +27,9 @@ English: [README.md](README.md)
 - **Die Feder.** Ein Federhall und eine Taste, die auf die Feder schlägt.
 - **Die Maschinen.** Sirenen, Drops, Laser, eine Bank mit sechzehn Effekten, Motorsirene, Sub-Boom,
   Testton und eine vierstimmige Melodica, immer unter den Fingern.
-- **Die Groovebox darunter.** dubify baut auf M-VAVEs FM1 Open auf. Dessen Groovebox mit acht Spuren ist
-  weiter da (OCT- und OCT+ zusammen schalten um), spielt weiter und läuft durch das Pult. Riddim auf dem
-  FM-1 bauen, auf dem FM-1 dubben.
+- **Statt der Groovebox.** dubify baut auf M-VAVEs FM1 Open auf. Dessen App füllt den Speicher des FM-1
+  bis auf wenige hundert Bytes. Für die Groovebox-Seiten und ein Dub-Pult ist kein Platz, deshalb gehört
+  die Bedienung ganz dubify. Klangerzeugung, MIDI und Bluetooth darunter sind die offiziellen.
 - **Der Bildschirm.** Ein handbemalter Lautsprecher. Der Radius ist die Frequenz: Bass in der Mitte (rot),
   Mitten (gold), Höhen (grün). Ein Kill schwärzt den Ring. Der Filter schließt wie eine Blende. Das Echo
   verlässt die Mitte als Ringe, pro Wiederholung einer. Man sieht, wann die Fahne ausgeklungen ist.
@@ -48,19 +49,24 @@ Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Kit, ARP den Phaser, PLAY 
 
 ## Aufspielen
 
-Es gibt noch keine Veröffentlichung. Wenn es eine gibt, ist es eine einzelne `.fwsc`-Datei und eine
-Installationsseite, die in Chrome oder Edge über USB läuft. Zurück zur Originalfirmware geht es mit der
-Workbench von M-VAVE: <https://open.m-vave.com/fm1-workbench>.
+Es gibt noch keine Veröffentlichung, weil es noch niemand auf einem FM-1 getestet hat. GitHub baut jede
+Änderung; die Ergebnisse (`dubify.fwsc`, eine Installationsseite für Chrome oder Edge über USB, das
+Bauprotokoll) liegen im [Zweig `ci`](../../tree/ci).
+
+Vor jedem Firmware-Wechsel: die eigene Arbeit mit der jetzigen Firmware sichern. Eine andere Firmware
+kann sie womöglich nicht lesen und überschreibt sie vielleicht. Zurück geht es so:
+[The Firmware Hub](https://thefirmwarehub.com/#official) spielt die Originalfirmware V15 auf. Startet das
+FM-1 nicht mehr, beim Einschalten OCT- gedrückt halten, dann wartet es auf ein Update.
 
 ## Bauen und prüfen
 
 Prüfungen auf dem Rechner (Linux oder macOS, ein C-Compiler, sonst nichts):
 
-    make -C tests/dubify            # Klangkern, Simulator, Pult <-> Groovebox
+    make -C tests/dubify            # Klangkern und die App im Simulator
     make -C tests/dubify film       # der Vorführfilm (braucht ffmpeg)
 
 Die Firmware selbst baut wie FM1 Open: Windows, JieLi-Toolchain 2.5.3, `build.bat --package`.
-Siehe [docs/FM1-OPEN.md](docs/FM1-OPEN.md). `.github/workflows/firmware.yml` versucht dasselbe bei GitHub.
+Siehe [docs/FM1-OPEN.md](docs/FM1-OPEN.md). `.github/workflows/firmware.yml` macht dasselbe bei GitHub.
 
 ## Lizenz und Dank
 
