@@ -2,17 +2,24 @@
 # Step 1 builds the firmware alone (enough to install and test on an FM-1).
 # Step 2 builds the full distribution package (firmware plus the web workbench) and may fail
 # without taking the firmware from step 1 with it.
+#
+# Where a build goes (the ci branch, which GitHub Pages serves):
+#   branch stable -> /        the version that has been confirmed on a real FM-1
+#   branch main   -> /next/   the newest version, to be tried on an FM-1 before it is promoted
+# A build replaces its own place and leaves the other one alone. A version is promoted by
+# moving the stable branch to its commit: git push -f origin <commit>:stable
 name: firmware
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, stable]
     tags: ['v*']
 permissions:
   contents: write
+# one build at a time: two builds publishing at once would lose each other's place
 concurrency:
-  group: firmware-${{ github.ref }}
-  cancel-in-progress: true
+  group: firmware
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: windows-latest
@@ -125,20 +132,36 @@ jobs:
           path: |
             out/**
       - name: Results on the ci branch
-        if: always()
+        if: always() && (github.ref_name == 'stable' || github.ref_name == 'main')
         shell: pwsh
         run: |
           if (!(Test-Path out)) { New-Item -ItemType Directory -Force out | Out-Null }
           "commit ${{ github.sha }}" | Out-File out\commit.txt -Encoding utf8
+          $stable = '${{ github.ref_name }}' -eq 'stable'
+          $built = '${{ steps.package.outcome }}' -eq 'success'
+          # the confirmed version is only ever replaced by a complete build
+          $place = if (!$stable) { 'next' } elseif ($built) { '' } else { 'stable-failed' }
           $tmp = Join-Path $env:RUNNER_TEMP 'ci'
+          git fetch -q origin '+refs/heads/ci:refs/remotes/origin/ci'
           git worktree add --detach $tmp | Out-Null
           Push-Location $tmp
-          git checkout -q --orphan ci
+          git checkout -q --orphan ci-new
           git rm -rfq .
-          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') . -Recurse -Force
+          git rev-parse -q --verify refs/remotes/origin/ci | Out-Null
+          if ($LASTEXITCODE -eq 0) { git checkout -q refs/remotes/origin/ci -- . }
+          if ($place) {
+            if (Test-Path $place) { Remove-Item $place -Recurse -Force }
+            New-Item -ItemType Directory $place | Out-Null
+            Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') $place -Recurse -Force
+          } else {
+            Get-ChildItem -Force | Where-Object { $_.Name -notin '.git', 'next', 'stable-failed' } | Remove-Item -Recurse -Force
+            Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') . -Recurse -Force
+          }
+          "published to /$place"
+          Get-ChildItem -Recurse -File | ForEach-Object { "  $($_.FullName.Substring($tmp.Length + 1))  $($_.Length)" }
           git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Build results for ${{ github.sha }}"
-          git push -f origin ci
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Build results: /$place is ${{ github.sha }}"
+          git push -f origin HEAD:ci
           Pop-Location
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') && steps.package.outcome == 'success'
