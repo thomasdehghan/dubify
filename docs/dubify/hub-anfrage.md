@@ -1,21 +1,27 @@
 # Anfrage an The Firmware Hub (Entwurf)
 
 An: fw@thefirmwarehub.com
-Betreff: dubify, Dub-Pult auf Basis von FM1 Open: Ein-Klick oder Verweis-Karte?
+Betreff: FM1-Open-Pakete auf neueren FM-1 (UC25HQ80): Kopf des Flash-Abbilds
 
 Hallo Sven,
 
-ich baue gerade dubify, ein freies Dub-Pult für das FM-1: Kill-Schalter, Bandecho, Federhall, Sirenen,
-und alles, was das FM-1 spielt, läuft hindurch, auch Musik vom Handy per Bluetooth.
+ich baue dubify, ein freies Dub-Pult für das FM-1 auf Basis von M-VAVEs FM1 Open (wegen Bluetooth-Audio):
+https://github.com/thomasdehghan/dubify. Es baut mit der offiziellen Toolchain, ist aber noch auf keinem
+Gerät gelaufen.
 
-Wegen Bluetooth-Audio baut dubify auf M-VAVEs FM1 Open auf. Mein eigener Code ist vollständig offen
-(GPL-3.0 mit der SDK-Ausnahme), Klangerzeugung und Funk kommen aber wie bei FM1 Open aus dem binären SDK.
+Beim ersten Installationsversuch auf meinem neueren FM-1 (läuft mit SLOOP 2.8.5) wurde alles abgelehnt,
+ohne dass etwas geschrieben wurde: das dubify-Paket, das V15 aus der FM1-Open-Workbench und auch
+"Back to official V15" im Hub ("the device stopped after 4 requests"). Nach SLOOPs Quelltext liegt das
+am Vergleich der ersten 16 KB des Flash-Abbilds: mein Gerät hat offenbar einen anderen Kopf als V15 und
+als FM1 Open.
 
-Bevor ich einreiche, eine Frage: Kann der Hub so eine Firmware zur Ein-Klick-Installation aufnehmen,
-oder nur als Karte mit Verweis auf meine eigene Installationsseite, so wie FM1 Open selbst?
+Zwei Fragen:
+1. Startet ein FM1-Open-Paket (eigener Kopf, Loader von M-VAVE) auf einem neueren FM-1 mit UC25HQ80,
+   oder ist FM1 Open nur für die älteren Geräte gebaut?
+2. Welcher Weg führt auf so einem Gerät von SLOOP zu einer FM1-Open-Firmware: erst M-UPGRADE mit V16?
 
-Repository: https://github.com/thomasdehghan/dubify
-Stand: 0.1, Beta. Ich reiche erst ein, wenn es auf echten Geräten getestet ist, auch mit dem neuen Flash-Chip.
+Und die alte Frage: Kann der Hub eine Firmware auf Basis von FM1 Open zur Ein-Klick-Installation
+aufnehmen, oder nur als Karte mit Verweis auf die eigene Installationsseite?
 
 Danke und viele Grüße
 Thomas
