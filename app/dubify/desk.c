@@ -41,6 +41,15 @@ void groove_screen_mmc(unsigned command)
     else if (command == 2 || command == 3 || command == 6) transport(0xfb);
 }
 void groove_screen_tap(uint32_t now) { (void)groove_tempo_tap(now); }
+/* The build checks that the firmware still carries the official Bluetooth host and
+ * project functions. The groovebox pages were their only callers, so they are named
+ * here to stay linked. dubify itself has no page for them yet. */
+typedef void (*kept)(void);
+static const kept keep[] __attribute__((used)) = {
+    (kept)fm1_ble_set_role, (kept)fm1_ble_scan, (kept)fm1_ble_connect, (kept)fm1_ble_disconnect,
+    (kept)fm1_ble_get_status, (kept)fm1_ble_get_device,
+    (kept)groove_tuning_capture, (kept)groove_tuning_apply, (kept)groove_project_apply_edit,
+};
 #ifdef FM1_HOST_TEST
 /* The browser simulator asks the groovebox pages about themselves. There are none. */
 struct web_target { int32_t x, y, w, h, action, index, owner, raw; char label[16], value[16]; };
