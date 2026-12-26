@@ -40,7 +40,7 @@ for i in range(4): knob(1290 + i * 230, 320, 'KNOB %d' % (i + 1), 'by page', GOL
 buttons = [('FX', 'echo\npage', GOLD), ('SEL', 'filter\noff', GREEN), ('ENV', 'spring\npage', GOLD),
            ('LFO', 'machine\npage', GOLD), ('EDIT', 'mix\npage', GOLD), ('GLO', '', GREY),
            ('HOME', 'perform\npage', GOLD), ('SAVE', '', GREY), ('ARP', 'phaser', RED),
-           ('SEQ', 'Big\nKnob', GREEN), ('PLAY', 'sequencer\nstart, stop', PAPER), ('REC', '', GREY)]
+           ('SEQ', 'Big\nKnob', GREEN), ('PLAY', 'transport\nstart, stop', PAPER), ('REC', '', GREY)]
 for i, (n, what, c) in enumerate(buttons): btn(1225 + (i % 6) * 152, 510 + (i // 6) * 170, n, what, c)
 
 kx0, kw, ky, kh = 110, 124, 1010, 300
@@ -74,5 +74,5 @@ pages = ['HOME  echo send · echo time · feedback · spring send', 'FX  tone ·
 d.text((px + 190, py + 4), '      '.join(pages[:2]), font=tb(24), fill=PAPER)
 d.text((px + 190, py + 40), '      '.join(pages[2:]), font=tb(24), fill=PAPER)
 d.text((px, py + 80), 'KITS (ALGORITHM):  SIREN · DROP · ZAP · BANK · MOTOR · REED          '
-       'Everything the FM-1 plays, its own tracks and Bluetooth music, runs through the desk.', font=tb(24), fill=PAPER)
+       'Music over Bluetooth and USB runs through the desk.', font=tb(24), fill=PAPER)
 im.save('docs/dubify/cheatsheet.png')
