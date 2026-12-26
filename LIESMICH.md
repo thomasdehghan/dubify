@@ -9,9 +9,9 @@ dem Bildschirm zeigt alles. Solange dubify aufgespielt ist, ersetzt es die Groov
 ![der Bildschirm](docs/dubify/screen.png)
 
 > **Stand: 0.1, Beta, noch nicht auf einem echten FM-1 getestet.**
-> Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK. Klang,
-> Bildschirm und Bedienung sind im Simulator von M-VAVE auf dem Rechner geprüft. Auf einem FM-1 ist
-> sie noch nie gelaufen. Lies
+> Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK. Sie lässt
+> sich auf einem echten FM-1 installieren und startet dort. Klang, Bildschirm und Bedienung sind bisher
+> nur im Simulator von M-VAVE auf dem Rechner geprüft. Lies
 > [docs/dubify/STATUS.md](docs/dubify/STATUS.md), bevor du etwas aufspielst.
 
 English: [README.md](README.md)
@@ -49,7 +49,7 @@ Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Kit, ARP den Phaser, PLAY 
 
 ## Aufspielen
 
-Es gibt noch keine Veröffentlichung, weil es noch niemand auf einem FM-1 getestet hat. GitHub baut jede
+Es gibt noch keine Veröffentlichung, weil es auf einem FM-1 noch nicht durchgetestet ist. GitHub baut jede
 Änderung; die Ergebnisse (`dubify.fwsc`, eine Installationsseite für Chrome oder Edge über USB, das
 Bauprotokoll) liegen im [Zweig `ci`](../../tree/ci).
 

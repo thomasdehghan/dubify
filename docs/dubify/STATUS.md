@@ -6,6 +6,10 @@
   453,921 the layout allows, the heap left at run time is 167 KB (the SDK asks for at least 48 KB),
   the sound code sits in RAM, Bluetooth and USB are linked. The official app alone is 453,640 bytes,
   which is why dubify cannot sit next to the groovebox pages.
+- **It installs and starts on a real FM-1** (26 Dec 2026, a newer unit, coming from M-VAVE's original
+  V15, with the install page in Chrome). After the update the FM-1 answers over USB as `FM-1_8382101`
+  with the build hash of this package. Nothing beyond that has been checked on the device yet: not the
+  screen, not the sound, not the keys.
 - **Sound core** (`app/dubify/dub.c`): 31 measurements on a computer. Kills, filter, echo timing, boiling
   over stays bounded, hold, cut, push, spring decay, phaser, every machine sound. `make -C tests/dubify core`
 - **The app in M-VAVE's simulator**: the firmware's own app code on a computer. A script plays keys,
@@ -14,14 +18,13 @@
 - **The screen** follows the distance from the centre without a table; the result is identical, pixel
   for pixel, to the table it replaced.
 
-## Not tested: everything on the FM-1 itself
-Nobody has run this on an FM-1 yet. Open points, most likely first:
+## Not tested yet on the FM-1
+One FM-1 runs it. Open points, most likely first:
 
-1. **Does it start.** A firmware that builds can still hang at power-on. Recovery: hold OCT- while
-   switching on, then install another firmware.
-2. **The newer flash chip.** FM-1s since autumn 2026 have a different flash chip. Whether the FM1 Open
-   SDK this is built on writes to it is not known here. If it does not, settings are lost at power-off
-   and later updates can fail until the firmware is replaced through download mode.
+1. **Screen, sound and keys.** The firmware answers over USB; whether the speaker picture, the audio
+   path and the panel behave as in the simulator has not been looked at.
+2. **The newer flash chip.** FM-1s since autumn 2026 have a different flash chip. The firmware starts
+   on such a unit. Whether settings survive power-off there is not known.
 3. **Processing time.** The desk runs in the audio interrupt after the engine's own render. Not measured.
 4. **Screen speed.** The speaker is redrawn up to twenty times a second. Not measured on the device.
 5. **Encoders.** PRESETS and ALGORITHM are taken to be encoder 6 and encoder 1. If they are swapped on
@@ -35,18 +38,16 @@ Nobody has run this on an FM-1 yet. Open points, most likely first:
      only accept a package whose flash head equals their own; FM1 Open packages have a different head.
      The install page reports "The device stopped requesting data" and SLOOP carries on unharmed.
      The same page's "Restore original V15" is refused by SLOOP too.
-   - The Firmware Hub's "Back to official V15" was refused by the same FM-1 as well ("the device stopped
-     after 4 requests: nothing was written").
-   - Why: for a package that uses M-VAVE's update loader, SLOOP compares the first 16 KB of the package's
-     flash image (boot loader and configuration) with what is in the FM-1 and refuses if they differ
-     (`firmware/src/ota.c` in SLOOP). This FM-1 is a newer unit; its head matches neither the V15 file
-     nor FM1 Open's. SLOOP's own way back is M-VAVE's M-UPGRADE with the official V16.
-   - **Open question, and it matters:** an FM1 Open package writes its own head. Whether that head
-     starts a newer FM-1 (UC25HQ80 flash chip) is not known. Until it is, do not force dubify onto a
-     newer unit by any other route.
+   - The Firmware Hub's "Back to official V15" was refused by SLOOP at first as well ("the device
+     stopped after 4 requests: nothing was written"). Why: for a package that uses M-VAVE's update
+     loader, SLOOP compares the first 16 KB of the package's flash image with what is in the FM-1 and
+     refuses if they differ (`firmware/src/ota.c` in SLOOP).
+   - **What worked:** back to M-VAVE's original V15 first, then from V15 to dubify with the install
+     page (Device update, Enable force flash and reconnect, Force flash). About half a minute.
+   - Going back from dubify to V15 or to another firmware has not been tried.
 9. **The emulator.** [fm1-emulator](https://github.com/simonjohansson/fm1-emulator) runs `.fwsc` files on
    a computer. dubify has not been tried in it.
 
 ## Before a release
-Install it on a real FM-1 (both flash chips if possible), go through the list above, and only then tag
-a release and submit to The Firmware Hub.
+Go through the list above on a real FM-1 (both flash chips if possible), and only then tag a release
+and submit to The Firmware Hub.
