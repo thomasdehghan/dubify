@@ -1,0 +1,9 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sound core, simulator, desk and groovebox
+        run: make -C tests/dubify all

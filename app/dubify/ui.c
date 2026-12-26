@@ -1,0 +1,289 @@
+/* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+/* dubify: the screen. See ui.h. */
+#include "ui.h"
+#include "ui_data.h"
+#include "ui_polar.h"
+
+#define INK     RGB(12, 9, 9)
+#define PAPER   RGB(246, 232, 196)
+#define RED     RGB(222, 44, 30)
+#define GOLD    RGB(250, 186, 0)
+#define GREEN   RGB(28, 156, 74)
+#define WALL    RGB(24, 19, 17)
+#define RED_D   RGB(98, 22, 16)
+#define GOLD_D  RGB(112, 82, 6)
+#define GREEN_D RGB(14, 68, 34)
+#define SPLAT   RGB(96, 84, 64)
+
+enum { PN = 480, CAP = 120, MID_OUT = 320, HIGH_OUT = 404, RIM_IN = 414, RIM_OUT = 440, INKW = 10 };
+
+static uint16_t prof[PN];           /* colour by radius (quarter pixels) */
+static uint8_t prof_alpha[PN];      /* 0..8 */
+static uint8_t hatch[PN];           /* killed zone + 1, where the hatching shows */
+static int8_t wob[256], zig[256];   /* by angle: the hand's wobble, the spring's shake */
+static uint16_t hatch_col[3];
+static int cap_q, mid_q, lp_q, hp_q;
+
+static unsigned hash(unsigned x)
+{
+    x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16;
+    return x;
+}
+/* smooth noise round a circle: a in 0..255, `cells` lattice points, -256..256 */
+static int ring_noise(unsigned seed, int a, int cells)
+{
+    int pos = a * cells, i = pos >> 8, f = pos & 255;
+    int p = (int)(hash(seed * 2654435761U + (unsigned)(i % cells)) & 511U) - 256;
+    int q = (int)(hash(seed * 2654435761U + (unsigned)((i + 1) % cells)) & 511U) - 256;
+    f = (f * f * (768 - 2 * f)) >> 16;
+    return p + (((q - p) * f) >> 8);
+}
+static inline uint16_t mix565(uint16_t a, uint16_t b, int t)      /* t: 0..32 */
+{
+    int ar = a >> 11, ag = (a >> 5) & 63, ab = a & 31, br = b >> 11, bg = (b >> 5) & 63, bb = b & 31;
+    return (uint16_t)((ar + ((br - ar) * t >> 5)) << 11 | (ag + ((bg - ag) * t >> 5)) << 5 | (ab + ((bb - ab) * t >> 5)));
+}
+
+void ui_prepare(const ui_state *s)
+{
+    static const uint8_t bright[3][3] = { { 226, 44, 30 }, { 252, 188, 0 }, { 30, 160, 76 } };
+    static uint8_t cr[PN], cg[PN], cb[PN], ca[PN];
+    int boil = s->feedback > 182 ? s->feedback - 182 : 0;                  /* 0..73 */
+    int pump = s->kill[0] ? 0 : s->level[0] * 36 / 255;                     /* the cap moves with the bass */
+    int mid_out = MID_OUT + pump / 3;
+    cap_q = CAP + pump;
+    mid_q = mid_out;
+    lp_q = s->filter < 0 ? RIM_OUT - (RIM_OUT - 72) * -s->filter / 127 : PN;
+    hp_q = s->filter > 0 ? (RIM_OUT - 44) * s->filter / 127 : 0;
+    for (int z = 0; z < 3; ++z)
+        hatch_col[z] = RGB(bright[z][0] * 2 / 5, bright[z][1] * 2 / 5, bright[z][2] * 2 / 5);
+
+    for (int r = 0; r < PN; ++r) {
+        int zone = -1, R = 12, G = 9, B = 9, A = 8, shade = 256;
+        hatch[r] = 0;
+        if (r < cap_q) zone = 0;
+        else if (r < cap_q + INKW) zone = -1;
+        else if (r < mid_out) {
+            int span = mid_out - cap_q - INKW;
+            zone = 1;
+            for (int k = 1; k < 4; ++k) {                                   /* the cone's ridges */
+                int d = r - (cap_q + INKW + span * k / 4);
+                if (d > -4 && d < 4) shade = 176;
+            }
+        } else if (r < mid_out + INKW) zone = -1;
+        else if (r < HIGH_OUT) { zone = 2; if (r > 366 && r < 376) shade = 330; }
+        else if (r < RIM_IN) zone = -1;
+        else if (r < RIM_OUT) { R = 58; G = 48; B = 42; if (r > 424 && r < 430) { R = 92; G = 78; B = 66; } }
+        else A = 0;
+        if (zone >= 0) {
+            if (s->kill[zone]) { R = 20; G = 15; B = 14; hatch[r] = (uint8_t)(zone + 1); }
+            else {
+                int f = (112 + s->level[zone] * 144 / 255) * shade >> 8;     /* dim when quiet, full on a hit */
+                f = f * (256 + ((int)(hash((unsigned)(r / 5 + zone * 97)) & 31U) - 16)) >> 8;   /* brush streaks */
+                R = bright[zone][0] * f >> 8; G = bright[zone][1] * f >> 8; B = bright[zone][2] * f >> 8;
+                if (R > 255) R = 255;
+                if (G > 255) G = 255;
+                if (B > 255) B = 255;
+            }
+        }
+        /* the sweep filter closes like an iris: what it cuts goes dark */
+        if (A && (r >= lp_q || r < hp_q)) {
+            int edge = r >= lp_q ? r - lp_q : hp_q - 1 - r;
+            hatch[r] = 0;
+            if (edge < 7) { R = 246; G = 232; B = 196; } else { R = 9; G = 7; B = 7; }
+        }
+        /* The echo: its level a moment ago shows this far out, as stripes that travel
+         * outward one repeat every 28 pixels. The louder, the broader the stripe; the
+         * speaker stays visible between them. */
+        if (A && s->hist && s->hist_len) {
+            unsigned step = ((unsigned)r * s->hist_per_px) >> 10;
+            if (step < s->hist_len) {
+                unsigned at = (s->hist_head + s->hist_len - step) % s->hist_len;
+                int e = s->hist[at];
+                if (r > RIM_IN) e = e * (RIM_OUT - r) / (RIM_OUT - RIM_IN);
+                if (e >= 22) {
+                    int period = 1 << s->stripe_shift, edge = period >= 32 ? 3 : 1;
+                    int on = (12 + (e > 200 ? 200 : e) * 32 / 200) * period / 64, pos = (int)(at & (unsigned)(period - 1));
+                    if (on < 3) on = 3;
+                    if (pos < on) {
+                        int rr = 246, rg = 232, rb = 196;                               /* paper white */
+                        if (boil) { if ((at >> s->stripe_shift) & 1U) { rr = 255; rg = 92; rb = 30; } else { rr = 252; rg = 204; rb = 24; } }
+                        if (pos < edge || pos >= on - edge) { rr = 12; rg = 9; rb = 9; } /* inked edges */
+                        R = rr; G = rg; B = rb;
+                        hatch[r] = 0;
+                    }
+                }
+            }
+        }
+        cr[r] = (uint8_t)R; cg[r] = (uint8_t)G; cb[r] = (uint8_t)B; ca[r] = (uint8_t)A;
+    }
+    for (int r = 0; r < PN; ++r) {                                           /* soften every edge by a pixel */
+        int R = 0, G = 0, B = 0, A = 0;
+        for (int k = -2; k < 2; ++k) {
+            int i = r + k < 0 ? 0 : r + k >= PN ? PN - 1 : r + k;
+            R += cr[i]; G += cg[i]; B += cb[i]; A += ca[i];
+        }
+        prof[r] = RGB(R >> 2, G >> 2, B >> 2);
+        prof_alpha[r] = (uint8_t)(A >> 2);
+    }
+    /* the line is drawn by hand and never quite still; boiling, it thrashes */
+    unsigned t = s->frame * (boil ? 3U : 1U);
+    unsigned k1 = t / 24U, k2 = t / 9U;
+    int f1 = (int)(t % 24U) * 256 / 24, f2 = (int)(t % 9U) * 256 / 9;
+    int amp = 256 + boil * 9;
+    for (int a = 0; a < 256; ++a) {
+        int n1 = ring_noise(k1, a, 5), n1b = ring_noise(k1 + 1U, a, 5);
+        int n2 = ring_noise(k2 + 77U, a, 13), n2b = ring_noise(k2 + 78U, a, 13);
+        int w = (((n1 + ((n1b - n1) * f1 >> 8)) * 14 + (n2 + ((n2b - n2) * f2 >> 8)) * 7) >> 8) * amp >> 8;
+        wob[a] = (int8_t)(w > 120 ? 120 : w < -120 ? -120 : w);
+        int v = (a * 12 + (int)s->frame * 11) & 255;
+        zig[a] = (int8_t)(((v < 128 ? v * 4 - 256 : 768 - v * 4) * s->spring / 255 * 11) >> 8);
+    }
+}
+
+static void wall(gfx_t *g)
+{
+    gfx_rect(g, 0, 0, GFX_W, GFX_H_PX, WALL);
+    gfx_stroke(g, -14, 44, 52, -12, 13, 5, 1, RED_D);          /* old paint in the corners */
+    gfx_stroke(g, 190, 252, 252, 190, 13, 5, 2, GREEN_D);
+    gfx_stroke(g, -14, 198, 46, 252, 12, 5, 3, GOLD_D);
+    gfx_stroke(g, 196, -12, 252, 40, 11, 4, 4, RGB(52, 40, 34));
+    static const uint8_t mark[6][2] = { { 44, 6 }, { 10, 40 }, { 196, 8 }, { 232, 44 }, { 8, 190 }, { 230, 196 } };
+    for (int i = 0; i < 6; ++i) {                              /* marks scrawled on the wall */
+        int x = mark[i][0], y = mark[i][1];
+        gfx_stroke(g, x - 3, y - 3, x + 3, y + 3, 0, 0, 0, SPLAT);
+        gfx_stroke(g, x - 3, y + 3, x + 3, y - 3, 0, 0, 0, SPLAT);
+    }
+}
+static void polar(gfx_t *g, const ui_state *s)
+{
+    int hshift = s->frame >> 1;
+    for (int y = g->y0; y < g->y1; ++y) {
+        int dy = y - 120, qy = dy >= 0 ? dy : -1 - dy;
+        uint16_t *row = g->px + (y - g->y0) * GFX_W;
+        for (int x = 0; x < GFX_W; ++x) {
+            int dx = x - 120, qx = dx >= 0 ? dx : -1 - dx;
+            int rq = polar_r[qy][qx];
+            if (rq > 474) continue;
+            int a = polar_a[qy][qx];
+            a = dx >= 0 ? (dy >= 0 ? a : (256 - a) & 255) : (dy >= 0 ? 128 - a : 128 + a);
+            int r2 = rq + ((wob[a] * rq) >> 10);
+            if (rq > 300) r2 += (zig[a] * (rq - 300)) >> 7;
+            if (r2 < 0) r2 = 0;
+            if (r2 >= PN) continue;
+            int al = prof_alpha[r2];
+            if (!al) continue;
+            uint16_t c = prof[r2];
+            int hz = hatch[r2];
+            if (hz && ((x + y + hshift) & 7) < 2) c = hatch_col[hz - 1];
+            /* light from the top left, comic-style: a crescent of shadow on the cap and the
+             * cone, a crescent of light on the surround */
+            if (r2 < cap_q) {
+                int tx = dx + 7, ty = dy + 7, cp = cap_q / 4 - 1;
+                if (tx * tx + ty * ty > cp * cp) c = mix565(c, INK, 7);
+            } else if (r2 > cap_q + INKW && r2 < mid_q) {
+                int tx = dx + 15, ty = dy + 15;
+                if (tx * tx + ty * ty > 84 * 84) c = mix565(c, INK, 7);
+            } else if (r2 > mid_q + INKW && r2 < HIGH_OUT) {
+                int tx = dx - 10, ty = dy - 10;
+                if (tx * tx + ty * ty > 103 * 103) c = mix565(c, PAPER, 6);
+            }
+            if (s->beam && r2 > cap_q + INKW && r2 < HIGH_OUT && r2 < lp_q) {
+                int d = (a - s->beam_angle) & 255;
+                if (d > 128) d = 256 - d;
+                if (d < 13) c = d > 10 ? INK : mix565(c, PAPER, 20);
+            }
+            row[x] = al >= 8 ? c : mix565(row[x], c, al * 4);
+        }
+    }
+}
+static void number(char *out, unsigned v)
+{
+    char tmp[6]; int n = 0;
+    do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v && n < 5);
+    while (n) *out++ = tmp[--n];
+    *out = 0;
+}
+static void furniture(gfx_t *g, const ui_state *s)
+{
+    char text[8];
+    if (lp_q > 430)
+        for (int k = 0; k < 8; ++k) {                           /* the screws */
+            int a = k * 32 + 16;
+            gfx_disc(g, 120 + ((gfx_cos(a) * 107) >> 12), 120 + ((gfx_sin(a) * 107) >> 12), 2, INK);
+        }
+    if (!s->kill[0] && hp_q == 0) {                             /* the shine on the cap */
+        int c = cap_q / 4;
+        gfx_blob(g, 120 - c * 46 / 100, 120 - c * 48 / 100, c / 4, c / 7, 1, 5, PAPER, 0, -1);
+    }
+    number(text, s->bpm);
+    gfx_comic(g, &ui_mid, 3, -1, text, 0, PAPER, GFX_NONE, INK, 11);
+    gfx_text(g, &ui_marker, 4, 17, "bpm", SPLAT, 0);
+    gfx_blob(g, 226, 13, 10, 10, 1, 21, s->bt ? GREEN : WALL, PAPER, 0);
+    gfx_comic(g, &ui_small, 226, 5, "BT", 1, s->bt ? INK : SPLAT, GFX_NONE, GFX_NONE, 0);
+    number(text, s->echo_ms);
+    gfx_text(g, &ui_marker, 4, 203, "ms", SPLAT, 0);
+    gfx_comic(g, &ui_mid, 3, 217, text, 0, s->hold ? GOLD : PAPER, GFX_NONE, INK, 12);
+    if (s->machine) gfx_comic(g, &ui_small, 237, 221, s->machine, 2, GOLD, GFX_NONE, INK, 13);
+}
+static void word(gfx_t *g, const ui_state *s)
+{
+    static const uint8_t place[4][2] = { { 70, 186 }, { 172, 54 }, { 170, 186 }, { 70, 54 } };
+    static const uint8_t grow[3] = { 62, 120, 106 };
+    if (!s->word) return;
+    int cx = place[s->word_slot & 3][0], cy = place[s->word_slot & 3][1];
+    int k = s->word_age < 3 ? grow[s->word_age] : 100;
+    const gfx_font *f = s->word_kind == UI_WORD_NAME ? &ui_name : gfx_text_width(&ui_mid, s->word) > 80 ? &ui_small : &ui_mid;
+    int rx = (gfx_text_width(f, s->word) / 2 + 22) * k / 100, ry = 27 * k / 100;
+    uint16_t fill = s->word_kind == UI_WORD_KILL || s->word_kind == UI_WORD_BOIL ? RED : s->word_kind == UI_WORD_ECHO ? PAPER : GOLD;
+    uint16_t ink = s->word_kind == UI_WORD_BOIL ? GOLD : s->word_kind == UI_WORD_ECHO ? RED : PAPER;
+    unsigned seed = 90U + s->word_slot;
+    gfx_burst(g, cx + 3, cy + 4, rx, ry, 70, 11, seed, INK, GFX_NONE, -1);
+    gfx_burst(g, cx, cy, rx, ry, 70, 11, seed, fill, INK, 1);
+    if (s->word_age) gfx_comic(g, f, cx, cy - f->height / 2 - 1, s->word, 1, ink, GFX_NONE, INK, seed);
+}
+static void knob(gfx_t *g, const ui_state *s)
+{
+    static const int16_t quad[8] = { 9, 181, 231, 178, 233, 233, 7, 235 };
+    if (!s->knob && !s->page) return;
+    gfx_poly(g, quad, 4, PAPER);
+    gfx_poly_ink(g, quad, 4, 1, 1, 40, INK);
+    if (!s->knob) {                                              /* what the four knobs do now */
+        static const char *const digit[4] = { "1", "2", "3", "4" };
+        for (int i = 0; i < 4; ++i) {
+            int x = i & 1 ? 126 : 18, y = i & 2 ? 208 : 184;
+            gfx_comic(g, &ui_small, x, y, digit[i], 0, RED, GFX_NONE, GFX_NONE, 0);
+            if (s->page[i]) gfx_comic(g, &ui_small, x + 13, y, s->page[i], 0, INK, GFX_NONE, GFX_NONE, 42U + (unsigned)i);
+        }
+        return;
+    }
+    gfx_comic(g, &ui_mid, 17, 182, s->knob, 0, INK, GFX_NONE, GFX_NONE, 41);
+    for (int i = 0; i < 4; ++i) {                                /* which of the four knobs */
+        gfx_rect(g, 180 + 12 * i, 187, 9, 9, INK);
+        gfx_rect(g, 182 + 12 * i, 189, 5, 5, i == s->knob_index ? RED : PAPER);
+    }
+    int x = 17, y = 210, w = 206, h = 15, v = s->knob_value * w / 255;
+    gfx_rect(g, x - 2, y - 2, w + 4, h + 4, INK);
+    gfx_rect(g, x, y, w, h, RGB(214, 196, 158));
+    if (s->knob_kind == UI_KNOB_FEEDBACK) {
+        int unity = 182 * w / 255;
+        gfx_rect(g, x, y, v < unity / 2 ? v : unity / 2, h, GREEN);
+        if (v > unity / 2) gfx_rect(g, x + unity / 2, y, (v < unity ? v : unity) - unity / 2, h, GOLD);
+        if (v > unity) gfx_rect(g, x + unity, y, v - unity, h, RED);
+        gfx_rect(g, x + unity - 1, y - 5, 3, h + 10, INK);
+    } else if (s->knob_kind == UI_KNOB_FILTER) {
+        int mid = x + w / 2;
+        if (v < 127) gfx_rect(g, x + v, y, mid - x - v, h, RED); else gfx_rect(g, mid, y, x + v - mid, h, GREEN);
+        gfx_rect(g, mid - 1, y - 5, 3, h + 10, INK);
+    } else gfx_rect(g, x, y, v, h, GOLD);
+    gfx_rect(g, x + v - 2, y - 3, 4, h + 6, INK);                /* the pointer */
+}
+
+void ui_draw(gfx_t *g, const ui_state *s)
+{
+    wall(g);
+    polar(g, s);
+    furniture(g, s);
+    knob(g, s);
+    word(g, s);
+}

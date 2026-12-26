@@ -1,0 +1,46 @@
+# Builds the firmware package the way FM1 Open documents it: Windows, JieLi toolchain 2.5.3.
+# UNTESTED: this workflow has never run. The silent install of the toolchain is a guess;
+# if it fails, the log lists what the installer left behind.
+name: firmware
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JieLi toolchain 2.5.3
+        shell: pwsh
+        run: |
+          curl.exe -L --fail -o jl.exe https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
+          Start-Process -FilePath .\jl.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\JL' -Wait
+          if (!(Test-Path C:\JL\pi32\bin\clang.exe)) {
+            Get-ChildItem C:\JL -Depth 2 -ErrorAction SilentlyContinue | Select-Object FullName
+            throw 'JieLi toolchain not found at C:\JL\pi32'
+          }
+      - name: Build
+        shell: pwsh
+        env:
+          FM1_PI32_TOOLCHAIN: C:\JL\pi32
+          FM1_SOURCE_URL: https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip
+        run: |
+          .\build.bat --web
+          .\build.bat --package
+          Copy-Item build\dx7\generated\FM1_OFFICIAL_OPEN.fwsc dubify.fwsc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dubify
+          path: |
+            dubify.fwsc
+            build/official-web/**
+            build/dx7/sdk.map
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          files: dubify.fwsc

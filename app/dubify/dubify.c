@@ -1,0 +1,449 @@
+/* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+/* dubify: the panel. See dubify.h.
+ *
+ * White keys, left to right:
+ *   1 KILL LOW   2 KILL MID   3 KILL HIGH   4 THROW (the deck into the echo while held)
+ *   5 HOLD       6 ECHO CUT   7 PUSH (boil) 8 CRASH (a kick to the spring)
+ *   9..16        the eight sounds of the chosen kit
+ * A kill or HOLD tapped stays; held longer, it lets go with the key.
+ * Black keys, left to right:
+ *   ONLY LOW, ONLY MID, ONLY HIGH (while held)   ECHO NOTE VALUE, TAP TEMPO
+ *   SIREN, DROP, ZAP, MOTOR, BOOM, TONE (always there, whatever the kit)
+ * Knobs 1-4 follow the page: HOME perform, FX echo, ENV spring, LFO machine, EDIT mix.
+ * SELECT: the sweep filter (SEL: off; SEQ: Big Knob, stepped high-pass).
+ * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. PLAY: the sequencer underneath.
+ * OCT-/OCT+: the kit's second bank or octave; both together: back to the groovebox. */
+#include "dubify.h"
+#include "ui.h"
+#include <string.h>
+
+dub_t dubify_dub;
+volatile uint8_t dubify_ready;
+
+enum { B_OCT_DOWN, B_OCT_UP, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC };
+enum { E_SELECT = 0, E_ALGORITHM = 1, E_KNOB1 = 2, E_PRESETS = 6 };
+enum { KIT_SIREN, KIT_DROP, KIT_ZAP, KIT_BANK, KIT_MOTOR, KIT_REED, KITS };
+enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
+       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_NONE, V_COUNT };
+enum { HIST = 1024, PAGES = 5 };
+
+static const uint8_t white[16] = { 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26 };
+static const uint8_t black[11] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25 };
+static const char *const kit_name[KITS] = { "SIREN", "DROP", "ZAP", "BANK", "MOTOR", "REED" };
+static const uint8_t kit_machine[KITS] = { DUB_M_SIREN, DUB_M_DROP, DUB_M_ZAP, DUB_M_BANK, DUB_M_MOTOR, DUB_M_TONE };
+static const struct { uint8_t machine, variant; } kit_key[KITS - 1][8] = {
+    { { DUB_M_SIREN, 0 }, { DUB_M_SIREN, 1 }, { DUB_M_SIREN, 2 }, { DUB_M_SIREN, 3 },
+      { DUB_M_BANK, 4 }, { DUB_M_BANK, 5 }, { DUB_M_BANK, 6 }, { DUB_M_BANK, 7 } },
+    { { DUB_M_DROP, 0 }, { DUB_M_DROP, 1 }, { DUB_M_DROP, 2 }, { DUB_M_DROP, 3 },
+      { DUB_M_BANK, 8 }, { DUB_M_BANK, 9 }, { DUB_M_BANK, 10 }, { DUB_M_BANK, 11 } },
+    { { DUB_M_ZAP, 0 }, { DUB_M_ZAP, 1 }, { DUB_M_ZAP, 2 }, { DUB_M_ZAP, 3 },
+      { DUB_M_BANK, 12 }, { DUB_M_BANK, 13 }, { DUB_M_BANK, 14 }, { DUB_M_BANK, 15 } },
+    { { DUB_M_BANK, 0 }, { DUB_M_BANK, 1 }, { DUB_M_BANK, 2 }, { DUB_M_BANK, 3 },
+      { DUB_M_BANK, 4 }, { DUB_M_BANK, 5 }, { DUB_M_BANK, 6 }, { DUB_M_BANK, 7 } },
+    { { DUB_M_MOTOR, 0 }, { DUB_M_MOTOR, 1 }, { DUB_M_TONE, 0 }, { DUB_M_TONE, 3 },
+      { DUB_M_TONE, 5 }, { DUB_M_TONE, 7 }, { DUB_M_TONE, 10 }, { DUB_M_TONE, 12 } },
+};
+static const uint8_t reed_note[8] = { 69, 71, 72, 74, 76, 77, 79, 81 };            /* A minor */
+static const struct { uint8_t machine, variant; } quick[6] = {
+    { DUB_M_SIREN, 1 }, { DUB_M_DROP, 0 }, { DUB_M_ZAP, 0 }, { DUB_M_MOTOR, 0 }, { DUB_M_MOTOR, 1 }, { DUB_M_TONE, 0 } };
+static const char *const hit_word[DUB_M_COUNT] = { "WHEEOO!", "DOOOM!", "PEW!", "WHOOP!", "WOOOO!", "KRRANG!", "BEEP!" };
+static const char *const v_name[V_COUNT] = {
+    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "WOW", "ECHO LEVEL", "ECHO TO SPRING",
+    "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
+    "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "" };
+static const char *const v_short[V_COUNT] = {
+    "ECHO", "TIME", "FEEDBK", "SPRING", "TONE", "WOW", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
+    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "ECHO", "SPRING", "DECK", 0 };
+static const uint8_t page_value[PAGES][4] = {
+    { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
+    { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
+    { V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER },     /* ENV: spring */
+    { V_PITCH, V_RATE, V_DEPTH, V_MLEVEL },        /* LFO: machine */
+    { V_MSEND, V_MREV, V_DLEVEL, V_NONE },         /* EDIT: mix */
+};
+static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
+static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
+static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "1/4 T" };
+/* Big Knob: fixed high-pass steps (off, 70 Hz .. 5 kHz), as on the old consoles */
+static const float big_knob[10] = { 0.0f, 0.212f, 0.276f, 0.347f, 0.438f, 0.561f, 0.684f, 0.806f, 0.878f, 0.969f };
+
+static ui_state ui;
+static uint8_t hist[HIST];
+static const char *page_names[4];
+static float val[V_COUNT], knobs[KITS][3];
+static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
+static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, held_sound;
+static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
+static uint8_t active, page, kit, bank, division, synced, big, big_step, phaser_on;
+static uint8_t greeted;
+static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
+static uint8_t sound_machine[27], sound_variant[27];
+
+static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+
+static void say(const char *word, int kind, uint32_t now)
+{
+    ui.word = word; ui.word_kind = (uint8_t)kind; ui.word_age = 0; ui.word_slot = (uint8_t)(ui.word_slot + 1);
+    word_until = now + 750U;
+}
+static float time_seconds(void)
+{
+    /* 30 ms .. 1.2 s, evenly spaced to the ear: 0.03 * 40^v, without libm */
+    float v = val[V_TIME] * 5.322f, r = 1.0f;
+    int whole = (int)v;
+    float f = v - (float)whole;
+    while (whole-- > 0) r *= 2.0f;
+    return 0.03f * r * (1.0f + f * (0.6931f + f * (0.2402f + f * 0.0555f + f * f * 0.0113f)));
+}
+static void set_time(float seconds)
+{
+    /* the inverse, by bisection (control task, rarely) */
+    float lo = 0.0f, hi = 1.0f;
+    if (seconds > 1.19f) seconds = 1.19f;
+    for (int i = 0; i < 14; ++i) {
+        val[V_TIME] = 0.5f * (lo + hi);
+        if (time_seconds() < seconds) lo = val[V_TIME]; else hi = val[V_TIME];
+    }
+}
+static void sync_time(void) { if (synced) set_time(60.0f / bpm * beats[division]); }
+static void apply(unsigned v)
+{
+    dub_t *d = &dubify_dub;
+    switch (v) {
+    case V_DSEND: dub_set(d, DUB_P_DECK_ECHO, val[v]); break;
+    case V_TIME: dub_set(d, DUB_P_ECHO_TIME, time_seconds()); break;
+    case V_FEEDBACK: dub_set(d, DUB_P_ECHO_FEEDBACK, val[v] * 1.4f); break;
+    case V_DREV: dub_set(d, DUB_P_DECK_REV, val[v]); break;
+    case V_TONE: dub_set(d, DUB_P_ECHO_TONE, val[v]); break;
+    case V_WOW: dub_set(d, DUB_P_ECHO_WOW, val[v]); break;
+    case V_ELEVEL: dub_set(d, DUB_P_ECHO_LEVEL, val[v]); break;
+    case V_E2R: dub_set(d, DUB_P_ECHO_TO_REV, val[v]); break;
+    case V_RDECAY: dub_set(d, DUB_P_REV_DECAY, val[v]); break;
+    case V_RTONE: dub_set(d, DUB_P_REV_TONE, val[v]); break;
+    case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, val[v]); break;
+    case V_PHASER: dub_set(d, DUB_P_PHASER, phaser_on ? val[v] : 0.0f); break;
+    case V_PITCH: case V_RATE: case V_DEPTH:
+        knobs[kit][v - V_PITCH] = val[v];
+        dub_knob(d, kit_machine[kit], (int)(v - V_PITCH), val[v]);
+        if (kit == KIT_SIREN || kit == KIT_ZAP || kit == KIT_DROP) dub_knob(d, DUB_M_BANK, (int)(v - V_PITCH), val[v]);
+        break;
+    case V_MLEVEL: dub_set(d, DUB_P_MACH_LEVEL, val[v]); break;
+    case V_MSEND: dub_set(d, DUB_P_MACH_ECHO, val[v]); break;
+    case V_MREV: dub_set(d, DUB_P_MACH_REV, val[v]); break;
+    case V_DLEVEL: dub_set(d, DUB_P_DECK_LEVEL, val[v]); break;
+    default: break;
+    }
+}
+static void show_knob(unsigned v, int index, uint32_t now)
+{
+    ui.knob = v_name[v];
+    ui.knob_kind = v == V_FEEDBACK ? UI_KNOB_FEEDBACK : UI_KNOB_PLAIN;
+    ui.knob_index = (uint8_t)index;
+    ui.knob_value = (uint8_t)(clamp01(val[v]) * 255.0f);
+    knob_until = now + 1200U;
+}
+static void show_page(uint32_t now)
+{
+    for (int i = 0; i < 4; ++i) page_names[i] = v_short[page_value[page][i]];
+    ui.page = page_names; ui.knob = 0;
+    page_until = now + 1500U;
+}
+static void choose_kit(unsigned k)
+{
+    kit = (uint8_t)k; bank = 0;
+    for (int i = 0; i < 3; ++i) val[V_PITCH + i] = knobs[kit][i];
+    ui.machine = kit_name[kit];
+}
+static void apply_filter(void)
+{
+    dub_set(&dubify_dub, DUB_P_DECK_FILTER, big ? big_knob[big_step] : filter);
+    ui.filter = (int8_t)((big ? big_knob[big_step] : filter) * 127.0f);
+}
+static void show_filter(uint32_t now)
+{
+    float f = big ? big_knob[big_step] : filter;
+    ui.knob = big ? "BIG KNOB" : f < 0 ? "LOW-PASS" : f > 0 ? "HIGH-PASS" : "FILTER OFF";
+    ui.knob_kind = UI_KNOB_FILTER; ui.knob_index = 4;
+    ui.knob_value = (uint8_t)(127.0f + f * 127.0f);
+    knob_until = now + 1200U;
+}
+static void apply_kills(uint32_t keys)
+{
+    /* an ONLY key held leaves just its band (or bands); otherwise the kill keys rule */
+    unsigned only = ((keys >> black[0]) & 1U) | (((keys >> black[1]) & 1U) << 1) | (((keys >> black[2]) & 1U) << 2);
+    for (int b = 0; b < 3; ++b) {
+        unsigned dead = only ? !((only >> b) & 1U) : (kill_down[b] ? !kill_latched[b] : kill_latched[b]);
+        ui.kill[b] = (uint8_t)dead;
+        dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : 1.0f);
+    }
+}
+static void sound(unsigned key, int machine, int variant, int on, uint32_t now)
+{
+    if (on) {
+        sound_machine[key] = (uint8_t)machine; sound_variant[key] = (uint8_t)variant;
+        held_sound |= 1U << key;
+        if (machine == 255) dub_reed(&dubify_dub, variant, 1);
+        else {
+            int sub = machine == DUB_M_MOTOR && (variant & 1);
+            dub_fx(&dubify_dub, machine, variant, 1);
+            say(sub ? "BOOM!" : hit_word[machine], UI_WORD_HIT, now);
+            if (machine == DUB_M_SIREN || (machine == DUB_M_BANK && (variant < 8 || variant == 14)) ||
+                (machine == DUB_M_MOTOR && !sub)) ++beams;
+        }
+    } else if (held_sound & (1U << key)) {
+        machine = sound_machine[key]; variant = sound_variant[key];
+        held_sound &= ~(1U << key);
+        if (machine == 255) dub_reed(&dubify_dub, variant, 0);
+        else {
+            dub_fx(&dubify_dub, machine, variant, 0);
+            if ((machine == DUB_M_SIREN || (machine == DUB_M_BANK && (variant < 8 || variant == 14)) ||
+                 (machine == DUB_M_MOTOR && !(variant & 1))) && beams) --beams;
+        }
+    }
+}
+static void release_all(uint32_t now)
+{
+    for (unsigned k = 0; k < 27; ++k) sound(k, 0, 0, 0, now);
+    dub_throw(&dubify_dub, 0); dub_cut(&dubify_dub, 0); dub_push(&dubify_dub, 0);
+    for (int b = 0; b < 3; ++b) kill_down[b] = 0;
+    hold_down = 0;
+    dub_hold(&dubify_dub, hold_latched);
+    apply_kills(0);
+    beams = 0;
+}
+static void leds(uint32_t keys, unsigned playing)
+{
+    uint32_t k = keys & 0x07ffffffU, b;
+    for (int i = 0; i < 3; ++i) if (ui.kill[i]) k |= 1U << white[i];
+    if (ui.hold) k |= 1U << white[4];
+    b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)big << B_SEQ) |
+        ((uint32_t)(playing != 0) << B_PLAY) | ((uint32_t)(bank != 0) << (bank == 1 ? B_OCT_UP : B_OCT_DOWN));
+    for (unsigned i = 0; i < 27; ++i) if ((k ^ led_keys) & (1U << i)) fm1_led_set(14U + i, (int)((k >> i) & 1U));
+    for (unsigned i = 0; i < 14; ++i) if ((b ^ led_buttons) & (1U << i)) fm1_led_set(i, (int)((b >> i) & 1U));
+    led_keys = k; led_buttons = b;
+}
+static void paint(uint16_t *band, uint32_t now)
+{
+    uint32_t started = fm1_millis();
+    for (unsigned visited = 0; visited < 15; ++visited) {
+        if (fm1_screen_pending()) break;
+        if (band_next == 0) {                           /* a new picture, twenty a second at most */
+            if (now - frame_at < 50U) break;
+            frame_at = now;
+            if (ui.word && (int32_t)(now - word_until) >= 0) ui.word = 0;
+            if (ui.knob && (int32_t)(now - knob_until) >= 0) ui.knob = 0;
+            if (ui.page && (int32_t)(now - page_until) >= 0) ui.page = 0;
+            ui_prepare(&ui);
+        }
+        gfx_t g = { band, band_next * 16, band_next * 16 + 16 };
+        ui_draw(&g, &ui);
+        if (fm1_screen_submit(0, (unsigned)band_next * 16U, 240, 16, band, 240U * 16U)) break;
+        if (++band_next >= 15) {
+            band_next = 0;
+            ++ui.frame;
+            if (ui.word) ++ui.word_age;
+        }
+        if (fm1_millis() - started >= 4U) break;
+    }
+}
+
+void dubify_init(void)
+{
+    static const float start[V_COUNT] = {
+        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.9f,
+        [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
+        [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f };
+    static const float kit_start[KITS][3] = {
+        { 0.50f, 0.45f, 0.45f }, { 0.45f, 0.55f, 0.60f }, { 0.50f, 0.40f, 0.50f },
+        { 0.50f, 0.50f, 0.50f }, { 0.50f, 0.40f, 0.50f }, { 0.50f, 0.50f, 0.50f } };
+    dubify_ready = 0;
+    dub_init(&dubify_dub);
+    dub_set(&dubify_dub, DUB_P_MASTER, 1.0f);            /* MASTER on the panel is the volume */
+    memset(&ui, 0, sizeof ui);
+    memset(hist, 0, sizeof hist);
+    memcpy(val, start, sizeof val);
+    memcpy(knobs, kit_start, sizeof knobs);
+    for (unsigned k = 0; k < KITS; ++k)
+        for (int i = 0; i < 3; ++i) dub_knob(&dubify_dub, kit_machine[k], i, knobs[k][i]);
+    bpm = 120.0f; division = 0; synced = 1; filter = 0.0f;
+    page = kit = bank = big = big_step = phaser_on = 0;
+    active = 1; band_next = 0; beams = 0;
+    prev_keys = prev_buttons = held_sound = 0;
+    led_keys = led_buttons = 0xffffffffU;                /* everything is rewritten on the first pass */
+    hold_latched = hold_down = 0;
+    for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
+    lvl[0] = lvl[1] = lvl[2] = spring = echo_env = 0.0f;
+    rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = 0;
+    sync_time();
+    for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
+    choose_kit(KIT_SIREN);
+    ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
+    (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
+    dubify_ready = 1;
+}
+
+unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *band, unsigned playing, unsigned tempo)
+{
+    uint32_t keys = c->keys & 0x07ffffffU, buttons = c->buttons & 0x3fffU;
+    uint32_t key_on = keys & ~prev_keys, key_off = prev_keys & ~keys, pressed = buttons & ~prev_buttons;
+    unsigned result = 0;
+    dub_t *d = &dubify_dub;
+    const uint32_t both = (1U << B_OCT_DOWN) | (1U << B_OCT_UP);
+
+    if ((buttons & both) == both && (pressed & both)) {            /* desk <-> groovebox */
+        active = !active;
+        release_all(now);
+        prev_keys = keys; prev_buttons = buttons;
+        if (!active) { for (unsigned i = 0; i < 41; ++i) fm1_led_set(i, 0); return DUBIFY_LEFT; }
+        led_keys = led_buttons = 0xffffffffU; band_next = 0;
+        say("dubify", UI_WORD_NAME, now);
+    }
+    if (!active) { prev_keys = keys; prev_buttons = buttons; return 0; }
+    if (!greeted) { greeted = 1; say("dubify", UI_WORD_NAME, now); }     /* the name, once, at power-on */
+    result = DUBIFY_ACTIVE;
+
+    /* ---- buttons */
+    for (unsigned i = 0; i < PAGES; ++i)
+        if (pressed & (1U << page_button[i])) { page = (uint8_t)i; show_page(now); }
+    if (pressed & (1U << B_SEL)) { filter = 0.0f; big_step = 0; apply_filter(); show_filter(now); }
+    if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "BIG KNOB!" : "SMOOTH!", UI_WORD_ECHO, now); }
+    if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "DRY!", UI_WORD_ECHO, now); }
+    if (pressed & (1U << B_PLAY)) result |= DUBIFY_TOGGLE_PLAY;
+    if (!((buttons & both) == both)) {
+        int step = !!(pressed & (1U << B_OCT_UP)) - !!(pressed & (1U << B_OCT_DOWN));
+        if (step) bank = kit == KIT_REED ? (uint8_t)((bank + 3 + step) % 3) : (uint8_t)(step > 0);
+    }
+
+    /* ---- encoders */
+    for (int i = 0; i < 4; ++i) {
+        int turn = c->encoders[E_KNOB1 + i];
+        unsigned v = page_value[page][i];
+        if (!turn || v == V_NONE) continue;
+        if (turn > 2 || turn < -2) turn *= 3;
+        val[v] = clamp01(val[v] + (float)turn * (1.0f / 64.0f));
+        if (v == V_TIME) synced = 0;
+        if (v == V_FEEDBACK) {
+            if (val[v] * 255.0f > 182.0f && ui.feedback <= 182) say("BOILING!", UI_WORD_BOIL, now);
+            ui.feedback = (uint8_t)(val[v] * 255.0f);
+        }
+        apply(v);
+        show_knob(v, i, now);
+    }
+    if (c->encoders[E_SELECT]) {
+        int turn = c->encoders[E_SELECT];
+        if (big) {
+            int s = (int)big_step + (turn > 0 ? 1 : -1);
+            big_step = (uint8_t)(s < 0 ? 0 : s > 9 ? 9 : s);
+        } else {
+            float before = filter;
+            if (turn > 2 || turn < -2) turn *= 3;
+            filter += (float)turn * (1.0f / 48.0f);
+            if ((before < 0 && filter > 0) || (before > 0 && filter < 0)) filter = 0.0f;   /* the middle catches */
+            filter = filter < -1.0f ? -1.0f : filter > 1.0f ? 1.0f : filter;
+        }
+        apply_filter(); show_filter(now);
+    }
+    if (c->encoders[E_PRESETS]) {
+        bpm += (float)c->encoders[E_PRESETS];
+        bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
+        synced = 1; sync_time(); apply(V_TIME); show_knob(V_TIME, 1, now);
+    }
+    if (c->encoders[E_ALGORITHM]) {
+        release_all(now);
+        choose_kit((unsigned)((int)kit + KITS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % KITS);
+        say(kit_name[kit], UI_WORD_ECHO, now);
+    }
+    if (playing && tempo >= 40 && tempo <= 200 && (float)tempo != bpm && synced) {   /* follow the sequencer */
+        bpm = (float)tempo; sync_time(); apply(V_TIME);
+    }
+
+    /* ---- the desk keys */
+    for (int b = 0; b < 3; ++b) {
+        uint32_t bit = 1U << white[b];
+        if (key_on & bit) { kill_down[b] = 1; kill_since[b] = now; say(kill_latched[b] ? (b ? "BACK!" : "BASS!") : "KILL!", kill_latched[b] ? UI_WORD_HIT : UI_WORD_KILL, now); }
+        if (key_off & bit && kill_down[b]) {
+            if (now - kill_since[b] < 250U) kill_latched[b] = !kill_latched[b];      /* a tap stays */
+            else if (!kill_latched[b] && b == 0) say("BASS!", UI_WORD_HIT, now);
+            kill_down[b] = 0;
+        }
+    }
+    apply_kills(keys);
+    if (key_on & (1U << white[3])) { dub_throw(d, 1); say("ECHO!", UI_WORD_ECHO, now); }
+    if (key_off & (1U << white[3])) dub_throw(d, 0);
+    if (key_on & (1U << white[4])) { hold_down = 1; hold_since = now; if (!hold_latched) say("HOLD!", UI_WORD_ECHO, now); }
+    if (key_off & (1U << white[4]) && hold_down) {
+        if (now - hold_since < 250U) hold_latched = !hold_latched;
+        hold_down = 0;
+    }
+    ui.hold = (uint8_t)(hold_down ? !hold_latched : hold_latched);
+    dub_hold(d, ui.hold);
+    if (key_on & (1U << white[5])) { dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now); }
+    if (key_off & (1U << white[5])) dub_cut(d, 0);
+    if (key_on & (1U << white[6])) { dub_push(d, 1); say("BOILING!", UI_WORD_BOIL, now); }
+    if (key_off & (1U << white[6])) dub_push(d, 0);
+    ui.feedback = (keys >> white[6]) & 1U ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);
+    if (key_on & (1U << white[7])) { dub_fx(d, DUB_M_CRASH, 0, 1); say("KRRANG!", UI_WORD_HIT, now); }
+    if (key_on & (1U << black[3])) {
+        division = (uint8_t)((division + 1U) % 5U); synced = 1; sync_time(); apply(V_TIME);
+        say(beat_word[division], UI_WORD_ECHO, now);
+    }
+    if (key_on & (1U << black[4])) {                                /* tap tempo */
+        uint32_t gap = now - tap_at;
+        if (gap > 250U && gap < 1600U) {
+            bpm = 60000.0f / (float)gap;
+            bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
+            synced = 1; sync_time(); apply(V_TIME);
+        }
+        tap_at = now;
+        say("TAP!", UI_WORD_ECHO, now);
+    }
+    /* ---- the sounds */
+    for (int i = 0; i < 6; ++i) {
+        unsigned key = black[5 + i];
+        if (key_on & (1U << key)) sound(key, quick[i].machine, quick[i].variant, 1, now);
+        if (key_off & (1U << key)) sound(key, 0, 0, 0, now);
+    }
+    for (int i = 0; i < 8; ++i) {
+        unsigned key = white[8 + i];
+        if (key_on & (1U << key)) {
+            if (kit == KIT_REED) sound(key, 255, reed_note[i] + 12 * (bank == 1) - 12 * (bank == 2), 1, now);
+            else sound(key, kit_key[kit][i].machine, kit_key[kit][i].variant + (kit == KIT_BANK && bank ? 8 : 0), 1, now);
+        }
+        if (key_off & (1U << key)) sound(key, 0, 0, 0, now);
+    }
+
+    /* ---- what the screen needs to know */
+    float m[DUB_METERS];
+    static const float gain[3] = { 560.0f, 1500.0f, 3000.0f };
+    dub_meters(d, m);
+    for (int i = 0; i < 3; ++i) {
+        float v = m[i] * gain[i];
+        lvl[i] = v > lvl[i] ? v : lvl[i] * 0.90f;
+        ui.level[i] = (uint8_t)(lvl[i] > 255.0f ? 255.0f : lvl[i]);
+    }
+    spring = m[DUB_MT_SPRING] * 1500.0f > spring ? m[DUB_MT_SPRING] * 1500.0f : spring * 0.90f;
+    echo_env = m[DUB_MT_ECHO] * 900.0f > echo_env ? m[DUB_MT_ECHO] * 900.0f : echo_env * 0.5f;
+    ui.spring = (uint8_t)(spring > 255.0f ? 255.0f : spring);
+    ui.hist_head = (uint16_t)((ui.hist_head + 1U) % HIST);
+    hist[ui.hist_head] = (uint8_t)(echo_env > 255.0f ? 255.0f : echo_env);
+    if (last_call && now != last_call) rate_hz += (1000.0f / (float)(now - last_call) - rate_hz) * 0.02f;
+    last_call = now;
+    {
+        float seconds = d->e_delay / (float)DUB_FX_SR, per = rate_hz * seconds / 28.0f * 256.0f;   /* a repeat every 28 px */
+        ui.echo_ms = (uint16_t)(seconds * 1000.0f + 0.5f);
+        ui.hist_per_px = (uint16_t)(per < 64.0f ? 64.0f : per > 60000.0f ? 60000.0f : per);
+    }
+    ui.bpm = (uint8_t)(bpm + 0.5f);
+    ui.beam = beams > 0;
+    if (ui.beam) ui.beam_angle = (uint8_t)(ui.beam_angle + 5);
+    if (now - bt_at >= 500U) {
+        struct fm1_bluetooth_status bt;
+        fm1_bluetooth_get_status(&bt);
+        ui.bt = bt.audio_connected || bt.audio_playing;
+        bt_at = now;
+    }
+    leds(keys, playing);
+    paint(band, now);
+    prev_keys = keys; prev_buttons = buttons;
+    return result;
+}
