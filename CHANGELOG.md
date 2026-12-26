@@ -29,3 +29,9 @@
 - The sound keys: every studio has its own sixteen sounds, eight on the keys and eight more on OCT+ (six
   kits were shared between sixteen studios, and OCT did nothing in four of them). PITCH, RATE and DEPTH now
   reach everything on the keys, the reed's pitch included. Each sound of the bank shouts its own word.
+- The lights follow the desk: kills, HOLD, PUSH (flickers while the echo boils), NOTE VALUE (echo in time),
+  TAP TEMPO (a flash on every beat), SEL (filter on), OCT-/OCT+ (which eight sounds), PLAY (steady: music over
+  Bluetooth; on the beat: the sequencer). Fixed: lights that should be on at power-on (the page) stayed dark
+  until something changed. Everything is rewritten every two seconds.
+- PLAY cannot start the phone: the Bluetooth library of FM1 Open carries the music profile only, no remote
+  control (AVRCP). PLAY stays the sequencer's start and stop, with MIDI clock.

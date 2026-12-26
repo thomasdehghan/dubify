@@ -51,6 +51,19 @@ Filter auf feste Stufen. PRESETS ist das Tempo, ALGORITHM wählt das Studio, ARP
 lassen los, Echo und Hall verstummen und laufen leer, die Taste leuchtet, oben steht CLEAN. Noch ein Druck,
 und das Pult ist wieder da, wie die Regler stehen. Die Maschinen (Sirene und Co.) spielen weiter, nur trocken.
 
+## Die Lichter
+
+Jedes Licht bedeutet genau eine Sache. Eine dunkle Taste ist aus oder tut gerade nichts.
+
+- Kill-Tasten: leuchten, solange das Band weg ist. HOLD: leuchtet, solange das Echo gehalten wird. PUSH: flackert,
+  solange das Echo überkocht.
+- NOTE VALUE: leuchtet, solange das Echo im Takt zum Tempo läuft. TAP TEMPO: ein Blitz auf jeden Schlag.
+- Seitenknöpfe: die gewählte Seite. SEL: Filter ist an. SEQ: Filter in Stufen. ARP: Phaser. GLO: CLEAN.
+- OCT- und OCT+: welche acht Klänge auf den Tasten liegen.
+- PLAY: leuchtet durchgehend, solange Musik über Bluetooth kommt, und blinkt im Takt, solange der Sequencer läuft.
+  PLAY startet und stoppt den Sequencer und die MIDI-Clock. Die Musik am Handy kann PLAY nicht starten: Die
+  Bluetooth-Bibliothek von FM1 Open hat keine Fernsteuerung (AVRCP).
+
 ## Die sechzehn Studios
 
 ALGORITHM drehen. Jedes Studio ist eine Art zu mischen: eigenes Echo, eigener Federhall, eigene Sättigung und

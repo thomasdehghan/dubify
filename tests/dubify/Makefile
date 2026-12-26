@@ -7,7 +7,7 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c
 
-all: core clean studios show
+all: core clean studios lights show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -30,8 +30,13 @@ studios: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
 	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o studios.c -lm -o $(OUT)/studios
 	$(OUT)/studios
+# the lights, in the simulator
+lights: | $(OUT)
+	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o lights.c -lm -o $(OUT)/lights
+	$(OUT)/lights
 # needs ffmpeg
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all core clean studios show film
+.PHONY: all core clean studios lights show film

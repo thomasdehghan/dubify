@@ -34,6 +34,18 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
   highs (green). A kill blacks its ring out. The filter closes like an iris. The echo leaves the middle
   as rings, one repeat each, so you see when the tail has gone.
 
+## The lights
+
+Every light means one thing. A dark key or button is off, or does nothing right now.
+
+- Kill keys: lit while that band is out. HOLD: lit while the echo is held. PUSH: flickers while the echo boils.
+- NOTE VALUE: lit while the echo keeps time with the tempo. TAP TEMPO: a flash on every beat.
+- Page buttons: the page in use. SEL: the filter is on. SEQ: filter in steps. ARP: phaser. GLO: CLEAN.
+- OCT- and OCT+: which eight sounds are on the keys.
+- PLAY: steady while music arrives over Bluetooth, on the beat while the sequencer runs. PLAY starts and stops
+  the sequencer and the MIDI clock. It cannot start the music on the phone: the Bluetooth library of FM1 Open
+  has no remote control (AVRCP).
+
 ## The sixteen studios
 
 Turn ALGORITHM. Each studio is a way of mixing: its own echo, spring, drive and tape hiss, its own machines on

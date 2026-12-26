@@ -120,10 +120,10 @@ static uint8_t hist[HIST];
 static const char *page_names[4];
 static float val[V_COUNT];
 static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
-static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, held_sound;
+static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, led_at, held_sound;
 static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
 static uint8_t page, bank, division, synced, big, big_step, phaser_on;
-static uint8_t greeted, clean, studio;
+static uint8_t greeted, clean, studio, bt_playing;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
 static uint8_t sound_machine[27], sound_variant[27];
 
@@ -303,15 +303,35 @@ static void release_all(uint32_t now)
     apply_kills(0);
     beams = 0;
 }
-static void leds(uint32_t keys, unsigned playing)
+/* The lights. Every light means one thing, and a dark key or button is one that is off,
+ * or that does nothing right now.
+ *   keys     kills: lit while that band is out. HOLD: lit while the echo is held. PUSH:
+ *            flickers while the echo boils. NOTE VALUE: lit while the echo keeps time with
+ *            the tempo. TAP TEMPO: a flash on every beat. Any key: lit while pressed
+ *            (not THROW, HOLD, CUT, PUSH in CLEAN: they do nothing there).
+ *   buttons  the page in use. SEL: the filter is on (press to switch it off). SEQ: filter
+ *            in steps. ARP: phaser. GLO: CLEAN. OCT-/OCT+: which eight sounds. PLAY: steady
+ *            while music arrives over Bluetooth, on the beat while the sequencer runs. */
+static void leds(uint32_t keys, unsigned playing, uint32_t now)
 {
+    const uint32_t echo_keys = (1U << white[3]) | (1U << white[4]) | (1U << white[5]) | (1U << white[6]);
     uint32_t k = keys & 0x07ffffffU, b;
+    uint32_t beat = (uint32_t)(60000.0f / bpm), phase = (now - tap_at) % beat;
+    if (clean) k &= ~echo_keys;
     for (int i = 0; i < 3; ++i) if (ui.kill[i]) k |= 1U << white[i];
     if (ui.hold) k |= 1U << white[4];
+    if (!clean && ui.feedback > 182 && ((now >> 6) & 1U)) k |= 1U << white[6];
+    if (synced) k |= 1U << black[3];
+    if (phase < 90U) k |= 1U << black[4];
     b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)big << B_SEQ) | ((uint32_t)clean << B_GLO) |
-        ((uint32_t)(playing != 0) << B_PLAY) | ((uint32_t)(bank != 0) << (bank == 1 ? B_OCT_UP : B_OCT_DOWN));
-    for (unsigned i = 0; i < 27; ++i) if ((k ^ led_keys) & (1U << i)) fm1_led_set(14U + i, (int)((k >> i) & 1U));
-    for (unsigned i = 0; i < 14; ++i) if ((b ^ led_buttons) & (1U << i)) fm1_led_set(i, (int)((b >> i) & 1U));
+        ((uint32_t)(ui.filter != 0) << B_SEL) | (1U << (bank ? B_OCT_UP : B_OCT_DOWN)) |
+        ((uint32_t)(playing ? phase < beat / 2U : bt_playing) << B_PLAY);
+    /* only what changed is written, and everything once at the start and every two seconds
+     * after: a light the panel missed comes right by itself */
+    uint32_t all = led_at == 0 || now - led_at >= 2000U ? 0xffffffffU : 0;
+    if (all) led_at = now | 1U;
+    for (unsigned i = 0; i < 27; ++i) if (((k ^ led_keys) | all) & (1U << i)) fm1_led_set(14U + i, (int)((k >> i) & 1U));
+    for (unsigned i = 0; i < 14; ++i) if (((b ^ led_buttons) | all) & (1U << i)) fm1_led_set(i, (int)((b >> i) & 1U));
     led_keys = k; led_buttons = b;
 }
 static void paint(uint16_t *band, uint32_t now)
@@ -355,7 +375,7 @@ void dubify_init(void)
     page = bank = big = big_step = phaser_on = 0;
     band_next = 0; beams = 0;
     prev_keys = prev_buttons = held_sound = 0;
-    led_keys = led_buttons = 0xffffffffU;                /* everything is rewritten on the first pass */
+    led_keys = led_buttons = 0; led_at = 0;              /* everything is written on the first pass */
     hold_latched = hold_down = 0;
     for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
     lvl[0] = lvl[1] = lvl[2] = spring = echo_env = 0.0f;
@@ -531,9 +551,10 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         struct fm1_bluetooth_status bt;
         fm1_bluetooth_get_status(&bt);
         ui.bt = bt.audio_connected || bt.audio_playing;
+        bt_playing = bt.audio_playing != 0;
         bt_at = now;
     }
-    leds(keys, playing);
+    leds(keys, playing, now);
     paint(band, now);
     prev_keys = keys; prev_buttons = buttons;
     return result;
