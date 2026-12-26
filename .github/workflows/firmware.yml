@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: JieLi toolchain 2.5.3
         shell: pwsh
         run: |
@@ -71,15 +73,33 @@ jobs:
           $pi32 = Split-Path -Parent (Split-Path -Parent $clang.FullName)
           "toolchain at $pi32"
           "FM1_PI32_TOOLCHAIN=$pi32" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Size of the official app alone (for comparison)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          git worktree add ..\base b108106635303cba1303393f4bb7e387c41e5ded | Out-Null
+          try { & ..\base\sdk\Build.ps1 -FirmwareOnly -Toolchain $env:FM1_PI32_TOOLCHAIN | Select-Object -Last 2 } catch { "baseline: $_" }
+          $r = Get-Content ..\base\build\dx7\firmware-report.json -Raw | ConvertFrom-Json
+          "baseline app image: $($r.app_image_bytes) bytes, heap $($r.runtime_heap_bytes)"
+          $r.sections | ForEach-Object { "  {0,-28} {1,8} {2}" -f $_.name, $_.bytes, $_.nobits }
       - name: Firmware
         shell: pwsh
         run: |
-          ./sdk/Build.ps1 -FirmwareOnly -Toolchain $env:FM1_PI32_TOOLCHAIN
+          $failed = $null
+          try { ./sdk/Build.ps1 -FirmwareOnly -Toolchain $env:FM1_PI32_TOOLCHAIN } catch { $failed = $_ }
+          if (Test-Path build\dx7\firmware-report.json) {
+            $r = Get-Content build\dx7\firmware-report.json -Raw | ConvertFrom-Json
+            "dubify app image: $($r.app_image_bytes) bytes (limit 453921), heap $($r.runtime_heap_bytes)"
+            $r.sections | ForEach-Object { "  {0,-28} {1,8} {2}" -f $_.name, $_.bytes, $_.nobits }
+            'largest symbols:'
+            & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort build\dx7\sdk.elf | Select-Object -Last 70
+          }
+          if ($failed) { throw $failed }
           New-Item -ItemType Directory -Force out | Out-Null
-          Get-ChildItem build -Recurse -Include *.fwsc,*.map | ForEach-Object { "$($_.FullName)  $($_.Length) bytes" }
           $fw = Get-ChildItem build -Recurse -Filter *.fwsc | Select-Object -First 1
+          "package: $($fw.FullName)  $($fw.Length) bytes"
           Copy-Item $fw.FullName out\dubify-test.fwsc
-          Get-ChildItem build -Recurse -Filter *.map | Copy-Item -Destination out
+          Copy-Item build\dx7\sdk.map, build\dx7\firmware-report.json out
       - name: Distribution package
         id: package
         continue-on-error: true
