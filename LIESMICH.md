@@ -47,6 +47,10 @@ Regler 1 bis 4 folgen der Seite: HOME (Echo-Send, Echo-Zeit, Feedback, Feder-Sen
 und Phaser), LFO (Maschine), EDIT (Mischung). SELECT ist der Filter, SEL stellt ihn aus, SEQ schaltet den
 Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Kit, ARP den Phaser, PLAY startet den Sequencer.
 
+**GLO ist CLEAN:** ein Druck nimmt alle Effekte weg. Die Musik läuft trocken durch, Kills, Hold und Filter
+lassen los, Echo und Hall verstummen und laufen leer, die Taste leuchtet, oben steht CLEAN. Noch ein Druck,
+und das Pult ist wieder da, wie die Regler stehen. Die Maschinen (Sirene und Co.) spielen weiter, nur trocken.
+
 ## Aufspielen
 
 Es gibt noch keine Veröffentlichung, weil es auf einem FM-1 noch nicht durchgetestet ist. GitHub baut jede

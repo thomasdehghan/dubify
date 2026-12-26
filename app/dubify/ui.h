@@ -19,6 +19,7 @@ typedef struct {
     int8_t filter;           /* -127 low-pass .. 0 off .. 127 high-pass */
     uint8_t feedback;        /* 0..255 for 0..1.4; 182 is where it stops dying away */
     uint8_t hold, bt, bpm;
+    uint8_t clean;           /* CLEAN is on: every effect off */
     uint16_t echo_ms;
     uint8_t beam, beam_angle;        /* a held siren: on, and where it points (256 a turn) */
     const uint8_t *hist;             /* echo level over time, a ring buffer */

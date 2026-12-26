@@ -7,7 +7,7 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c
 
-all: core show
+all: core clean show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -20,8 +20,13 @@ show: | $(OUT)
 	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
 	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o sim.c -lm -o $(OUT)/sim
 	$(OUT)/sim $(OUT)/frames.rgb $(OUT)/sound.wav
+# the CLEAN switch, in the simulator
+clean: | $(OUT)
+	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o clean.c -lm -o $(OUT)/clean
+	$(OUT)/clean
 # needs ffmpeg
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all core show film
+.PHONY: all core clean show film

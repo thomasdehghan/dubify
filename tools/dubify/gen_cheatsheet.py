@@ -68,10 +68,10 @@ x = M + 5 * (cw + gap)
 card(x, cy, cw, ch)
 d.text((x + cw // 2, cy + 14), 'PANEL', font=f(80), fill=RED, anchor='ma')
 d.rectangle([x + 26, cy + 108, x + cw - 26, cy + 115], fill=INK)
-panel = [('MASTER', 'VOLUME'), ('SELECT', 'FILTER'), ('SEL', 'FILTER OFF'), ('SEQ', 'BIG KNOB'), ('PRESETS', 'TEMPO'),
-         ('ALGORITHM', 'KIT'), ('ARP', 'PHASER'), ('PLAY', 'START, STOP'), ('OCT- OCT+', '2ND BANK')]
+panel = [('MASTER', 'VOLUME'), ('GLO', 'CLEAN: ALL FX OFF'), ('SELECT', 'FILTER'), ('SEL', 'FILTER OFF'), ('SEQ', 'BIG KNOB'),
+         ('PRESETS', 'TEMPO'), ('ALGORITHM', 'KIT'), ('ARP', 'PHASER'), ('PLAY', 'START, STOP'), ('OCT- OCT+', '2ND BANK')]
 for k, (name, what) in enumerate(panel):
-    y = cy + 122 + k * 44
+    y = cy + 120 + k * 40
     d.text((x + 28, y), name, font=f(40), fill=RED)
     d.text((x + cw - 28, y), what, font=f(40), fill=INK, anchor='ra')
 

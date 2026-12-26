@@ -11,7 +11,8 @@
  *   SIREN, DROP, ZAP, MOTOR, BOOM, TONE (always there, whatever the kit)
  * Knobs 1-4 follow the page: HOME perform, FX echo, ENV spring, LFO machine, EDIT mix.
  * SELECT: the sweep filter (SEL: off; SEQ: Big Knob, stepped high-pass).
- * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. PLAY: the engine's sequencer and MIDI clock.
+ * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. GLO: CLEAN, every effect off, again brings them back.
+ * PLAY: the engine's sequencer and MIDI clock.
  * OCT-/OCT+: the kit's second bank or octave. */
 #include "dubify.h"
 #include "ui.h"
@@ -76,7 +77,7 @@ static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
 static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, held_sound;
 static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
 static uint8_t page, kit, bank, division, synced, big, big_step, phaser_on;
-static uint8_t greeted;
+static uint8_t greeted, clean;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
 static uint8_t sound_machine[27], sound_variant[27];
 
@@ -111,26 +112,26 @@ static void apply(unsigned v)
 {
     dub_t *d = &dubify_dub;
     switch (v) {
-    case V_DSEND: dub_set(d, DUB_P_DECK_ECHO, val[v]); break;
+    case V_DSEND: dub_set(d, DUB_P_DECK_ECHO, clean ? 0.0f : val[v]); break;
     case V_TIME: dub_set(d, DUB_P_ECHO_TIME, time_seconds()); break;
-    case V_FEEDBACK: dub_set(d, DUB_P_ECHO_FEEDBACK, val[v] * 1.4f); break;
-    case V_DREV: dub_set(d, DUB_P_DECK_REV, val[v]); break;
+    case V_FEEDBACK: dub_set(d, DUB_P_ECHO_FEEDBACK, clean ? 0.0f : val[v] * 1.4f); break;   /* clean: the tape empties */
+    case V_DREV: dub_set(d, DUB_P_DECK_REV, clean ? 0.0f : val[v]); break;
     case V_TONE: dub_set(d, DUB_P_ECHO_TONE, val[v]); break;
     case V_WOW: dub_set(d, DUB_P_ECHO_WOW, val[v]); break;
-    case V_ELEVEL: dub_set(d, DUB_P_ECHO_LEVEL, val[v]); break;
+    case V_ELEVEL: dub_set(d, DUB_P_ECHO_LEVEL, clean ? 0.0f : val[v]); break;
     case V_E2R: dub_set(d, DUB_P_ECHO_TO_REV, val[v]); break;
-    case V_RDECAY: dub_set(d, DUB_P_REV_DECAY, val[v]); break;
+    case V_RDECAY: dub_set(d, DUB_P_REV_DECAY, clean ? 0.0f : val[v]); break;
     case V_RTONE: dub_set(d, DUB_P_REV_TONE, val[v]); break;
-    case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, val[v]); break;
-    case V_PHASER: dub_set(d, DUB_P_PHASER, phaser_on ? val[v] : 0.0f); break;
+    case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, clean ? 0.0f : val[v]); break;
+    case V_PHASER: dub_set(d, DUB_P_PHASER, phaser_on && !clean ? val[v] : 0.0f); break;
     case V_PITCH: case V_RATE: case V_DEPTH:
         knobs[kit][v - V_PITCH] = val[v];
         dub_knob(d, kit_machine[kit], (int)(v - V_PITCH), val[v]);
         if (kit == KIT_SIREN || kit == KIT_ZAP || kit == KIT_DROP) dub_knob(d, DUB_M_BANK, (int)(v - V_PITCH), val[v]);
         break;
     case V_MLEVEL: dub_set(d, DUB_P_MACH_LEVEL, val[v]); break;
-    case V_MSEND: dub_set(d, DUB_P_MACH_ECHO, val[v]); break;
-    case V_MREV: dub_set(d, DUB_P_MACH_REV, val[v]); break;
+    case V_MSEND: dub_set(d, DUB_P_MACH_ECHO, clean ? 0.0f : val[v]); break;
+    case V_MREV: dub_set(d, DUB_P_MACH_REV, clean ? 0.0f : val[v]); break;
     case V_DLEVEL: dub_set(d, DUB_P_DECK_LEVEL, val[v]); break;
     default: break;
     }
@@ -178,6 +179,25 @@ static void apply_kills(uint32_t keys)
         dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : 1.0f);
     }
 }
+/* GLO: CLEAN. One switch takes every effect away: the music passes dry, kills, hold and
+ * filter let go, echo and spring fall silent and run empty. Again: the desk is back as
+ * the knobs were left. */
+static void set_clean(int on, uint32_t now)
+{
+    static const uint8_t shut[] = { V_DSEND, V_FEEDBACK, V_DREV, V_ELEVEL, V_RDECAY, V_RLEVEL, V_PHASER, V_MSEND, V_MREV };
+    dub_t *d = &dubify_dub;
+    clean = (uint8_t)(on != 0);
+    if (clean) {
+        for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
+        hold_latched = hold_down = 0; ui.hold = 0;
+        dub_hold(d, 0); dub_throw(d, 0); dub_cut(d, 0); dub_push(d, 0);
+        filter = 0.0f; big_step = 0; apply_filter();
+        apply_kills(0);
+    }
+    for (unsigned i = 0; i < sizeof shut; ++i) apply(shut[i]);
+    ui.clean = clean;
+    say(clean ? "CLEAN!" : "DUB!", clean ? UI_WORD_ECHO : UI_WORD_HIT, now);
+}
 static void sound(unsigned key, int machine, int variant, int on, uint32_t now)
 {
     if (on) {
@@ -217,7 +237,7 @@ static void leds(uint32_t keys, unsigned playing)
     uint32_t k = keys & 0x07ffffffU, b;
     for (int i = 0; i < 3; ++i) if (ui.kill[i]) k |= 1U << white[i];
     if (ui.hold) k |= 1U << white[4];
-    b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)big << B_SEQ) |
+    b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)big << B_SEQ) | ((uint32_t)clean << B_GLO) |
         ((uint32_t)(playing != 0) << B_PLAY) | ((uint32_t)(bank != 0) << (bank == 1 ? B_OCT_UP : B_OCT_DOWN));
     for (unsigned i = 0; i < 27; ++i) if ((k ^ led_keys) & (1U << i)) fm1_led_set(14U + i, (int)((k >> i) & 1U));
     for (unsigned i = 0; i < 14; ++i) if ((b ^ led_buttons) & (1U << i)) fm1_led_set(i, (int)((b >> i) & 1U));
@@ -301,6 +321,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     if (pressed & (1U << B_SEL)) { filter = 0.0f; big_step = 0; apply_filter(); show_filter(now); }
     if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "BIG KNOB!" : "SMOOTH!", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "DRY!", UI_WORD_ECHO, now); }
+    if (pressed & (1U << B_GLO)) set_clean(!clean, now);
     if (pressed & (1U << B_PLAY)) result |= DUBIFY_TOGGLE_PLAY;
     if (!((buttons & both) == both)) {
         int step = !!(pressed & (1U << B_OCT_UP)) - !!(pressed & (1U << B_OCT_DOWN));
@@ -361,20 +382,22 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         }
     }
     apply_kills(keys);
-    if (key_on & (1U << white[3])) { dub_throw(d, 1); say("ECHO!", UI_WORD_ECHO, now); }
-    if (key_off & (1U << white[3])) dub_throw(d, 0);
-    if (key_on & (1U << white[4])) { hold_down = 1; hold_since = now; if (!hold_latched) say("HOLD!", UI_WORD_ECHO, now); }
-    if (key_off & (1U << white[4]) && hold_down) {
-        if (now - hold_since < 250U) hold_latched = !hold_latched;
-        hold_down = 0;
+    if (!clean) {                                                   /* clean: nothing feeds or freezes the echo */
+        if (key_on & (1U << white[3])) { dub_throw(d, 1); say("ECHO!", UI_WORD_ECHO, now); }
+        if (key_off & (1U << white[3])) dub_throw(d, 0);
+        if (key_on & (1U << white[4])) { hold_down = 1; hold_since = now; if (!hold_latched) say("HOLD!", UI_WORD_ECHO, now); }
+        if (key_off & (1U << white[4]) && hold_down) {
+            if (now - hold_since < 250U) hold_latched = !hold_latched;
+            hold_down = 0;
+        }
+        ui.hold = (uint8_t)(hold_down ? !hold_latched : hold_latched);
+        dub_hold(d, ui.hold);
+        if (key_on & (1U << white[5])) { dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now); }
+        if (key_off & (1U << white[5])) dub_cut(d, 0);
+        if (key_on & (1U << white[6])) { dub_push(d, 1); say("BOILING!", UI_WORD_BOIL, now); }
+        if (key_off & (1U << white[6])) dub_push(d, 0);
     }
-    ui.hold = (uint8_t)(hold_down ? !hold_latched : hold_latched);
-    dub_hold(d, ui.hold);
-    if (key_on & (1U << white[5])) { dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now); }
-    if (key_off & (1U << white[5])) dub_cut(d, 0);
-    if (key_on & (1U << white[6])) { dub_push(d, 1); say("BOILING!", UI_WORD_BOIL, now); }
-    if (key_off & (1U << white[6])) dub_push(d, 0);
-    ui.feedback = (keys >> white[6]) & 1U ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);
+    ui.feedback = !clean && ((keys >> white[6]) & 1U) ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);
     if (key_on & (1U << white[7])) { dub_fx(d, DUB_M_CRASH, 0, 1); say("KRRANG!", UI_WORD_HIT, now); }
     if (key_on & (1U << black[3])) {
         division = (uint8_t)((division + 1U) % 5U); synced = 1; sync_time(); apply(V_TIME);

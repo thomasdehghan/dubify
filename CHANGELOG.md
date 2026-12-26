@@ -13,3 +13,5 @@
 - First run on a real FM-1 (26 Dec 2026): picture, sound and Bluetooth music work.
 - Larger type after that first run: nothing on the screen is smaller than 22 pixels any more, knob
   names and values are 32 pixels, a page button shows a full card with what the four knobs do.
+- CLEAN on GLO: one switch takes every effect away (sends, returns, feedback, phaser, kills, hold,
+  filter); pressed again, the desk is back as the knobs were left. Lit button, CLEAN tag on the screen.

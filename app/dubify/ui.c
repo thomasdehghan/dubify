@@ -232,6 +232,12 @@ static void furniture(gfx_t *g, const ui_state *s)
     number(text, s->echo_ms);
     gfx_comic(g, &ui_mid, 4, 181, "MS", 0, GOLD, GFX_NONE, INK, 0);
     gfx_comic(g, &ui_big, 4, 202, text, 0, s->hold ? GOLD : PAPER, GFX_NONE, INK, 12);
+    if (s->clean) {                                             /* a paper tag at the top while CLEAN is on */
+        static const int16_t tag[8] = { 62, 3, 178, 1, 180, 41, 60, 43 };
+        gfx_poly(g, tag, 4, PAPER);
+        gfx_poly_ink(g, tag, 4, 1, 1, 44, INK);
+        gfx_comic(g, &ui_big, 120, 2, "CLEAN", 1, RED, GFX_NONE, GFX_NONE, 9);
+    }
     if (s->machine) {
         const gfx_font *f = gfx_text_width(&ui_big, s->machine) <= 74 ? &ui_big : &ui_mid;
         gfx_comic(g, f, 237, 237 - f->height, s->machine, 2, GOLD, GFX_NONE, INK, 13);
