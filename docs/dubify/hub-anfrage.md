@@ -14,7 +14,7 @@ Wegen Bluetooth-Audio baut dubify auf M-VAVEs FM1 Open auf. Mein eigener Code is
 Bevor ich einreiche, eine Frage: Kann der Hub so eine Firmware zur Ein-Klick-Installation aufnehmen,
 oder nur als Karte mit Verweis auf meine eigene Installationsseite, so wie FM1 Open selbst?
 
-Repository: https://github.com/<konto>/dubify
+Repository: https://github.com/thomasdehghan/dubify
 Stand: 0.1, Beta. Ich reiche erst ein, wenn es auf echten Geräten getestet ist, auch mit dem neuen Flash-Chip.
 
 Danke und viele Grüße

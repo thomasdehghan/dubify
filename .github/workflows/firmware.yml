@@ -10,6 +10,9 @@ on:
     tags: ['v*']
 permissions:
   contents: write
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
@@ -19,30 +22,47 @@ jobs:
       - name: JieLi toolchain 2.5.3
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          curl.exe -L --fail --retry 3 -o jl.exe https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
+          $ErrorActionPreference = 'Continue'
+          curl.exe -sS -L --fail --retry 3 -o jl.exe https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
           "installer: $((Get-Item jl.exe).Length) bytes, sha256 $((Get-FileHash jl.exe -Algorithm SHA256).Hash)"
           $want = 'd4bc97cf421c1ccc373dd8924ce88720ff7457b3f1478d15df4aeda6ae923bce'   # pi32/bin/clang.exe, from the FM1 Open README
           function Find-Clang {
             Get-ChildItem C:\JL, C:\JLx -Recurse -Filter clang.exe -ErrorAction SilentlyContinue |
               Where-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash -ieq $want } | Select-Object -First 1
           }
-          # first try: the installer, silently (Inno Setup switches)
-          $p = Start-Process -FilePath .\jl.exe -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/DIR=C:\JL',"/LOG=$PWD\jl-install.log"
-          if (!$p.WaitForExit(600000)) { 'installer still running after 10 minutes, stopping it'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
-          else { "installer exit code $($p.ExitCode)" }
+          # what kind of installer is it?
+          $txt = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$PWD\jl.exe"))
+          foreach ($k in 'Inno Setup','Nullsoft','7-Zip','WiX','InstallShield','Qt Installer','Squirrel','Advanced Installer','InstallAware','Setup Factory') { if ($txt.Contains($k)) { "installer mentions: $k" } }
+          $txt = $null
+          # 1) unpack without running anything
+          '--- 7z x'
+          7z x -y -oC:\JLx jl.exe | Select-Object -Last 6
           $clang = Find-Clang
           if (!$clang) {
-            'silent install left no matching clang.exe, unpacking the installer instead'
-            choco install innoextract -y --no-progress | Select-Object -Last 3
+            '--- innoextract'
+            choco install innoextract -y --no-progress --limit-output | Select-Object -Last 2
             innoextract -s -d C:\JLx jl.exe
-            if ($LASTEXITCODE -ne 0) { 7z x -y -oC:\JLx jl.exe | Select-Object -Last 5 }
             $clang = Find-Clang
           }
           if (!$clang) {
-            'what the installer left behind:'
-            Get-ChildItem C:\JL, C:\JLx -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 200 -ExpandProperty FullName
-            if (Test-Path jl-install.log) { Get-Content jl-install.log -Tail 40 }
+            '--- inner archives'
+            Get-ChildItem C:\JLx -Recurse -Include *.7z,*.zip,*.cab,*.exe -ErrorAction SilentlyContinue | Where-Object Length -gt 5MB | ForEach-Object {
+              "unpacking $($_.FullName)"; 7z x -y "-oC:\JLx\inner_$($_.BaseName)" $_.FullName | Select-Object -Last 3 }
+            $clang = Find-Clang
+          }
+          # 2) run it silently, three minutes each, the two common switch sets
+          foreach ($set in @(@('/S','/D=C:\JL'), @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/DIR=C:\JL'))) {
+            if ($clang) { break }
+            "--- running the installer with $set"
+            $p = Start-Process -FilePath .\jl.exe -PassThru -ArgumentList $set
+            if (!$p.WaitForExit(180000)) { 'still running after 3 minutes'; taskkill /F /T /PID $p.Id | Out-Null } else { "exit code $($p.ExitCode)" }
+            Get-Process | Where-Object { $_.Path -and $_.Path -like "*jl*" } | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null }
+            $clang = Find-Clang
+          }
+          if (!$clang) {
+            '--- nothing matched. What is there:'
+            Get-ChildItem C:\JL, C:\JLx -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 300 | ForEach-Object { "$($_.FullName)  $($_.Length)" }
+            Get-ChildItem C:\JL, C:\JLx -Recurse -Filter clang.exe -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash)" }
             throw 'JieLi toolchain 2.5.3 not found'
           }
           $pi32 = Split-Path -Parent (Split-Path -Parent $clang.FullName)
@@ -76,7 +96,6 @@ jobs:
           name: dubify
           path: |
             out/**
-            jl-install.log
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') && steps.package.outcome == 'success'
         uses: softprops/action-gh-release@v2
