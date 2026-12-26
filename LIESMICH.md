@@ -8,7 +8,7 @@ dem Bildschirm zeigt alles. Solange dubify aufgespielt ist, ersetzt es die Groov
 
 ![der Bildschirm](docs/dubify/screen.png)
 
-> **Stand: 0.1, Beta. Auf einem echten FM-1 installiert und gestartet, dort sonst noch nichts geprüft.**
+> **Stand: 0.1, Beta. Läuft auf einem echten FM-1 (Bild und Klang), dort noch nicht durchgetestet.**
 > Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK. Sie lässt
 > sich auf einem echten FM-1 installieren und startet dort. Klang, Bildschirm und Bedienung sind bisher
 > nur im Simulator von M-VAVE auf dem Rechner geprüft. Lies

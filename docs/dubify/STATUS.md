@@ -8,8 +8,8 @@
   which is why dubify cannot sit next to the groovebox pages.
 - **It installs and starts on a real FM-1** (26 Dec 2026, a newer unit, coming from M-VAVE's original
   V15, with the install page in Chrome). After the update the FM-1 answers over USB as `FM-1_8382101`
-  with the build hash of this package. Nothing beyond that has been checked on the device yet: not the
-  screen, not the sound, not the keys.
+  with the build hash of this package. The speaker picture shows and the keys make sound. Nothing
+  beyond that has been checked on the device yet.
 - **Sound core** (`app/dubify/dub.c`): 31 measurements on a computer. Kills, filter, echo timing, boiling
   over stays bounded, hold, cut, push, spring decay, phaser, every machine sound. `make -C tests/dubify core`
 - **The app in M-VAVE's simulator**: the firmware's own app code on a computer. A script plays keys,
@@ -21,8 +21,8 @@
 ## Not tested yet on the FM-1
 One FM-1 runs it. Open points, most likely first:
 
-1. **Screen, sound and keys.** The firmware answers over USB; whether the speaker picture, the audio
-   path and the panel behave as in the simulator has not been looked at.
+1. **The desk itself.** Picture and sound are there. Music coming in over Bluetooth or USB, the kills,
+   the echo, the spring, the knob pages and the lights have not been gone through one by one.
 2. **The newer flash chip.** FM-1s since autumn 2026 have a different flash chip. The firmware starts
    on such a unit. Whether settings survive power-off there is not known.
 3. **Processing time.** The desk runs in the audio interrupt after the engine's own render. Not measured.

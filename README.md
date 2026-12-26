@@ -8,7 +8,7 @@ on the screen shows it all. dubify takes the place of the FM-1's groovebox while
 
 ![the screen](docs/dubify/screen.png)
 
-> **Status: 0.1, beta. It installs and starts on a real FM-1; nothing else is tested there yet.**
+> **Status: 0.1, beta. It runs on a real FM-1 (picture and sound); not tested through yet.**
 > The firmware builds with the official toolchain and passes the SDK's memory checks. Sound, screen
 > and panel are tested in M-VAVE's own simulator on a computer, not yet on the device. See
 > [docs/dubify/STATUS.md](docs/dubify/STATUS.md) before you install anything.
