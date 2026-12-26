@@ -109,10 +109,13 @@ jobs:
         env:
           FM1_SOURCE_URL: https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip
         run: |
-          .\build.bat --web *>&1 | Tee-Object -FilePath out\package.log
-          if ($LASTEXITCODE -ne 0) { throw 'web build failed' }
-          .\build.bat --package *>&1 | Tee-Object -FilePath out\package.log -Append
-          if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
+          # the same two scripts build.bat runs, called directly (build.bat starts Windows PowerShell,
+          # which loses its own modules when started from PowerShell 7)
+          $failed = $null
+          & {
+            try { ./tools/Build-Web.ps1 *>&1; ./sdk/Build.ps1 -Package *>&1 } catch { $script:failed = $_; "FAILED: $_" }
+          } | Tee-Object -FilePath out\package.log
+          if ($failed) { throw $failed }
           Copy-Item build\dx7\generated\FM1_OFFICIAL_OPEN.fwsc out\dubify.fwsc
           Copy-Item build\official-web -Destination out\web -Recurse
       - uses: actions/upload-artifact@v4
