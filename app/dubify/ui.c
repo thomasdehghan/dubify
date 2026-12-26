@@ -224,9 +224,11 @@ static void furniture(gfx_t *g, const ui_state *s)
         gfx_blob(g, 120 - c * 46 / 100, 120 - c * 48 / 100, c / 4, c / 7, 1, 5, PAPER, 0, -1);
     }
     /* the four corners. Nothing on this screen is set smaller than the 22 pixel face. */
-    number(text, s->bpm);
-    gfx_comic(g, &ui_big, 4, 0, text, 0, PAPER, GFX_NONE, INK, 11);
-    gfx_comic(g, &ui_mid, 4, 32, "BPM", 0, GOLD, GFX_NONE, INK, 0);
+    number(text, s->bpm);                                       /* the tempo: the face of the name, gold, a fat line */
+    for (int k = 0; k < 25; ++k)
+        if (k != 12 && k != 0 && k != 4 && k != 20 && k != 24) gfx_text(g, &ui_num, 6 + k % 5 - 2, 0 + k / 5 - 2, text, INK, 0);
+    gfx_text(g, &ui_num, 6, 0, text, GOLD, 0);
+    gfx_comic(g, &ui_mid, 5, 33, "BPM", 0, GOLD, GFX_NONE, INK, 0);
     gfx_blob(g, 220, 20, 18, 18, 1, 21, s->bt ? GREEN : WALL, PAPER, 0);
     gfx_comic(g, &ui_mid, 220, 8, "BT", 1, s->bt ? INK : SPLAT, GFX_NONE, GFX_NONE, 0);
     number(text, s->echo_ms);
