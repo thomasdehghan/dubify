@@ -7,11 +7,11 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c
 
-all: core clean studios lights show
+all: core path clean studios lights show
 
 $(OUT):
 	mkdir -p $(OUT)
-# the sound core alone: 31 measurements
+# the sound core alone: 42 measurements
 core: | $(OUT)
 	$(CC) -O2 -std=gnu11 -Wall -Wextra -I$(ROOT)/app $(CORE) core_tests.c -lm -o $(OUT)/core_tests
 	$(OUT)/core_tests
@@ -25,6 +25,11 @@ clean: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
 	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o clean.c -lm -o $(OUT)/clean
 	$(OUT)/clean
+# the way of the music from the phone to the output, in the simulator
+path: | $(OUT)
+	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o path.c -lm -o $(OUT)/path
+	$(OUT)/path
 # the sixteen studios, in the simulator
 studios: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
@@ -39,4 +44,4 @@ lights: | $(OUT)
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all core clean studios lights show film
+.PHONY: all core path clean studios lights show film

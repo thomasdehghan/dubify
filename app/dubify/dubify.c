@@ -24,7 +24,7 @@ volatile uint8_t dubify_ready;
 enum { B_OCT_DOWN, B_OCT_UP, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC };
 enum { E_SELECT = 0, E_ALGORITHM = 1, E_KNOB1 = 2, E_PRESETS = 6 };
 enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
-       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_NONE, V_COUNT };
+       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_GRIT, V_NONE, V_COUNT };
 enum { HIST = 1024, PAGES = 5 };
 enum { TAP_MS = 350 };      /* a kill or HOLD key let go sooner than this stays on; held longer, it springs back */
 
@@ -51,10 +51,10 @@ static const char *const bank_word[16] = { "WHEEOO!", "NEE-NAW!", "WHOOP!", "PEE
 static const char *const v_name[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "ECHO WOBBLE", "ECHO LEVEL", "ECHO TO SPRING",
     "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
-    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "" };
+    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE", "" };
 static const char *const v_short[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOBBLE", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", 0 };
+    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE", 0 };
 static const uint8_t page_value[PAGES][4] = {
     { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
     { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
@@ -65,49 +65,50 @@ static const uint8_t page_value[PAGES][4] = {
 static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
 static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MACHINE", "MIX" };
 /* The sixteen studios. Each is a way of mixing: how the echo sounds and how long it runs,
- * what the spring does, how hard the desk is pushed, how much the tape hisses, which
- * machines are on the keys, and how the screen is painted (ui.c, same order). They are
- * dubify's own takes on schools of dub, from the first desks in Kingston to the present;
- * the names are dubify's. Values in percent of the knob. */
+ * what the spring does, how hot the echo's tape is recorded, how much it hisses, which
+ * machines are on the keys, and how the screen is painted (ui.c, same order). A studio
+ * colours the effects and never the music itself: untouched, a track leaves every one of
+ * them exactly as it came in. They are dubify's own takes on schools of dub, from the
+ * first desks in Kingston to the present; the names are dubify's. Values in percent. */
 enum { STUDIOS = UI_SKINS, STUDIO_HOME = 1 };
 static const struct studio {
     const char *name;
     uint8_t division, big;
-    uint8_t set[10];        /* feedback, echo tone, wow, echo to spring, spring decay, tone, level, phaser, drive, hiss */
+    uint8_t set[10];        /* feedback, echo tone, wow, echo to spring, spring decay, tone, level, phaser, echo drive, hiss */
     uint8_t key[16];        /* what the eight sound keys play: the first bank, then the second */
 } studios[STUDIOS] = {
-    /* name       time big   fb tone wow >spr dec  tone lvl  phas drv hiss      the eight sounds, and eight more on OCT+ */
-    { "BIG KNOB",  0, 1,    { 50, 40, 30, 25,  65, 55, 80,   50, 15, 15 },
+    /* name       time big   fb tone wow >spr dec  tone lvl  phas grit hiss     the eight sounds, and eight more on OCT+ */
+    { "BIG KNOB",  0, 1,    { 45, 40, 30, 20,  65, 55, 80,   50, 25,  5 },
       { T(0), T(3), T(5), T(7), T(10), T(12), M(1), B(15),   S(0), S(1), S(2), S(3), B(8), B(13), M(0), B(7) } },  /* stepped high-pass, spring crashes, test tones */
-    { "ARK",       0, 0,    { 52, 35, 55, 35,  55, 40, 65,   85, 35, 45 },
-      { S(0), S(1), S(2), S(3), B(4), B(5), B(6), B(7),   B(14), B(13), B(8), B(9), D(0), D(2), M(0), M(1) } },  /* a worn tape echo, a deep phaser, everything thick */
-    { "DOORBELL",  1, 0,    { 40, 50, 20, 15,  45, 55, 60,   50, 10, 10 },
+    { "ARK",       0, 0,    { 46, 35, 55, 22,  55, 40, 65,   85, 45,  6 },
+      { S(0), S(1), S(2), S(3), B(4), B(5), B(6), B(7),   B(14), B(13), B(8), B(9), D(0), D(2), M(0), M(1) } },  /* a worn, hot tape echo and a deep phaser */
+    { "DOORBELL",  1, 0,    { 38, 50, 20, 10,  45, 55, 60,   50, 15,  5 },
       { B(1), B(5), B(6), B(15), B(4), B(13), B(14), B(2),   B(0), B(3), B(7), B(10), B(11), B(12), B(8), B(9) } },  /* sound effects thrown over the rhythm */
-    { "MIDNIGHT",  2, 0,    { 45, 25, 35, 30,  70, 25, 60,   40, 25, 30 },
+    { "MIDNIGHT",  2, 0,    { 42, 25, 35, 22,  70, 25, 60,   40, 30,  8 },
       { D(0), D(1), D(2), D(3), B(9), B(8), M(1), B(14),   B(7), B(4), T(0), T(5), S(1), S(3), B(13), B(15) } },  /* sparse and dark */
-    { "FAR EAST",  0, 0,    { 50, 45, 30, 20,  60, 50, 70,   50, 10, 15 },
+    { "FAR EAST",  0, 0,    { 44, 45, 30, 15,  60, 50, 70,   50, 15,  5 },
       { R(0), R(2), R(3), R(5), R(7), R(8), R(10), R(12),   R(0), R(2), R(3), R(5), R(7), R(8), R(10), R(12) } },  /* the reed, in a minor key */
-    { "MILITANT",  3, 0,    { 40, 70, 10, 10,  35, 75, 60,   40, 15,  5 },
+    { "MILITANT",  3, 0,    { 36, 70, 10,  8,  35, 75, 60,   40, 15,  3 },
       { Z(0), Z(1), Z(2), Z(3), B(8), B(11), D(0), D(1),   B(9), B(12), B(13), D(2), D(3), B(15), S(0), S(2) } },  /* crisp, short echoes, drum synth */
-    { "LAB",       0, 0,    { 60, 60, 10, 40,  75, 60, 75,   50,  5,  5 },
+    { "LAB",       0, 0,    { 52, 60, 10, 30,  75, 60, 75,   50,  5,  3 },
       { B(12), B(11), Z(0), Z(2), B(15), B(10), B(4), T(12),   Z(1), Z(3), B(5), B(6), T(0), T(7), B(9), B(13) } },  /* clean and wide open, echo explosions, rays */
-    { "DIGITAL",   3, 0,    { 35, 90,  0,  5,  25, 80, 40,   30,  0,  0 },
+    { "DIGITAL",   3, 0,    { 32, 90,  0,  4,  25, 80, 40,   30,  0,  0 },
       { B(15), T(0), T(4), T(7), B(5), B(1), Z(1), B(11),   B(6), B(12), T(12), T(10), Z(0), Z(3), B(8), D(1) } },  /* 1985: dry, bright, computerised */
-    { "BRONX",     1, 0,    { 50, 20, 60, 30,  60, 20, 65,   50, 45, 60 },
+    { "BRONX",     1, 0,    { 46, 20, 60, 22,  60, 20, 65,   50, 55, 22 },
       { D(0), D(2), B(9), M(1), B(14), B(7), S(1), B(8),   D(1), D(3), B(4), B(13), T(0), T(3), S(3), M(0) } },  /* murky, hissing, deep */
-    { "WARRIOR",   0, 0,    { 62, 55, 15, 20,  50, 50, 55,   50, 30, 10 },
-      { S(0), S(1), S(2), S(3), M(0), B(6), B(0), M(1),   B(1), B(2), B(3), B(5), B(7), B(10), B(12), B(9) } },  /* the sound system: siren, long echo, a hot preamp */
-    { "LOVERS",    1, 0,    { 35, 65, 10, 15,  55, 65, 60,   30,  0,  0 },
+    { "WARRIOR",   0, 0,    { 54, 55, 15, 14,  50, 50, 55,   50, 35,  5 },
+      { S(0), S(1), S(2), S(3), M(0), B(6), B(0), M(1),   B(1), B(2), B(3), B(5), B(7), B(10), B(12), B(9) } },  /* the sound system: siren and a long, hot echo */
+    { "LOVERS",    1, 0,    { 34, 65, 10, 10,  55, 65, 60,   30,  0,  0 },
       { R(3), R(5), R(7), R(8), R(10), R(12), R(14), R(15),   R(3), R(5), R(7), R(8), R(10), R(12), R(14), R(15) } },  /* polished and sweet */
-    { "CRAZY",     4, 0,    { 58, 85,  5, 25,  45, 90, 55,   80, 10,  0 },
+    { "CRAZY",     4, 0,    { 50, 85,  5, 18,  45, 90, 55,   80, 10,  0 },
       { Z(0), Z(1), B(12), B(10), B(4), B(5), B(2), B(11),   Z(2), Z(3), B(3), B(7), B(13), B(15), S(2), T(12) } },  /* bright triplet echoes, phasing, effects to the limit */
-    { "NOISE",     3, 0,    { 50, 80,  0, 20,  20, 85, 80,   60, 80, 10 },
-      { M(0), M(1), B(6), B(13), B(12), T(0), B(14), Z(3),   T(3), T(7), T(10), B(11), B(10), D(3), S(0), B(5) } },  /* hard: distortion, a short loud room */
-    { "DEEP",      2, 0,    { 55, 35, 20, 60,  95, 35, 85,   40,  5, 10 },
+    { "NOISE",     3, 0,    { 44, 80,  0, 15,  20, 85, 80,   60, 90,  8 },
+      { M(0), M(1), B(6), B(13), B(12), T(0), B(14), Z(3),   T(3), T(7), T(10), B(11), B(10), D(3), S(0), B(5) } },  /* hard: a distorted echo, a short loud room */
+    { "DEEP",      2, 0,    { 50, 35, 20, 45,  95, 35, 85,   40,  5,  5 },
       { D(0), D(1), B(9), B(7), B(14), M(1), B(4), T(0),   D(2), D(3), B(8), B(10), S(1), T(5), T(7), B(15) } },  /* ambient: echoes dissolving in a very long room */
-    { "BERLIN",    0, 0,    { 60, 30, 25, 50,  80, 30, 70,   40, 20, 85 },
+    { "BERLIN",    0, 0,    { 54, 30, 25, 38,  80, 30, 70,   40, 25, 40 },
       { T(0), T(3), T(7), T(10), T(12), B(14), M(1), B(15),   B(7), B(4), D(0), D(2), B(9), B(13), S(1), M(0) } },  /* dub techno: dark echoes, a bed of hiss */
-    { "HALFSTEP",  2, 0,    { 45, 50,  5, 20,  60, 40, 60,   40, 35,  5 },
+    { "HALFSTEP",  2, 0,    { 42, 50,  5, 15,  60, 40, 60,   40, 40,  3 },
       { M(1), D(0), D(1), D(3), B(9), B(7), S(1), B(0),   D(2), B(8), B(10), B(11), Z(0), B(14), T(0), M(0) } },  /* sub weight, space, a dark room */
 };
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
@@ -121,9 +122,9 @@ static const char *page_names[4];
 static float val[V_COUNT];
 static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
 static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, led_at, held_sound;
-static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
+static uint32_t kill_since[3], hold_since, tap_at, tap_first, frame_at, word_until, knob_until, page_until, bt_at, last_call;
 static uint8_t page, bank, division, synced, big, big_step, phaser_on;
-static uint8_t greeted, clean, studio, bt_playing;
+static uint8_t greeted, clean, studio, bt_playing, taps;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
 static uint8_t sound_machine[27], sound_variant[27];
 
@@ -194,6 +195,7 @@ static void apply(unsigned v)
     case V_DLEVEL: dub_set(d, DUB_P_DECK_LEVEL, val[v]); break;
     case V_DRIVE: dub_set(d, DUB_P_DRIVE, clean ? 0.0f : val[v]); break;
     case V_HISS: dub_set(d, DUB_P_HISS, val[v]); break;
+    case V_GRIT: dub_set(d, DUB_P_ECHO_DRIVE, val[v]); break;
     default: break;
     }
 }
@@ -237,10 +239,10 @@ static void apply_kills(uint32_t keys)
     }
 }
 /* ALGORITHM: the studio. It sets the character and leaves the performance alone: the
- * sends, the levels and the phaser switch stay as they are. */
+ * sends, the levels, the DRIVE knob and the phaser switch stay as they are. */
 static void choose_studio(unsigned i)
 {
-    static const uint8_t set[10] = { V_FEEDBACK, V_TONE, V_WOW, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER, V_DRIVE, V_HISS };
+    static const uint8_t set[10] = { V_FEEDBACK, V_TONE, V_WOW, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER, V_GRIT, V_HISS };
     const struct studio *t = &studios[i];
     studio = (uint8_t)i; ui.skin = (uint8_t)i;
     for (unsigned k = 0; k < sizeof set; ++k) { val[set[k]] = (float)t->set[k] * 0.01f; apply(set[k]); }
@@ -362,7 +364,7 @@ static void paint(uint16_t *band, uint32_t now)
 void dubify_init(void)
 {
     static const float start[V_COUNT] = {
-        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.9f,
+        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.65f,
         [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
         [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f };
     dubify_ready = 0;
@@ -379,7 +381,7 @@ void dubify_init(void)
     hold_latched = hold_down = 0;
     for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
     lvl[0] = lvl[1] = lvl[2] = spring = echo_env = 0.0f;
-    rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = 0;
+    rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
     choose_studio(STUDIO_HOME);
@@ -498,12 +500,17 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         say(beat_word[division], UI_WORD_ECHO, now);
     }
     if (key_on & (1U << black[4])) {                                /* tap tempo */
+        /* The tempo is taken over all the taps of one run, first to last, so it gets truer
+         * with every tap: two give a rough tempo, eight are within a fraction of a BPM. A
+         * tap that comes too early or too late for the run starts a new one. */
         uint32_t gap = now - tap_at;
-        if (gap > 250U && gap < 1600U) {
-            bpm = 60000.0f / (float)gap;
+        float beat_ms = taps > 1 ? (float)(tap_at - tap_first) / (float)(taps - 1) : (float)gap;
+        if (taps && gap > 250U && gap < 1600U && (float)gap > 0.6f * beat_ms && (float)gap < 1.6f * beat_ms) {
+            ++taps;
+            bpm = 60000.0f * (float)(taps - 1) / (float)(now - tap_first);
             bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
             synced = 1; sync_time(); apply(V_TIME);
-        }
+        } else { taps = 1; tap_first = now; }
         tap_at = now;
         say("TAP!", UI_WORD_ECHO, now);
     }

@@ -34,6 +34,21 @@ English: [README.md](README.md)
   Mitten (gold), Höhen (grün). Ein Kill schwärzt den Ring. Der Filter schließt wie eine Blende. Das Echo
   verlässt die Mitte als Ringe, pro Wiederholung einer. Man sieht, wann die Fahne ausgeklungen ist.
 
+## Einen Track dubben
+
+Die Musik kommt vom Handy über Bluetooth (oder per USB). Unberührt verlässt sie das FM-1 genau so, wie sie
+hereinkam: Das Pult färbt nichts, solange du nichts tust.
+
+1. Lautstärke am Handy ganz auf, laut und leise am FM-1 stellen.
+2. Tempo mitklopfen (TAP TEMPO, vier bis acht Schläge, je mehr, desto genauer). Dann sitzen die Echos im Takt.
+3. THROW antippen, wenn ein Wort, ein Schlag oder ein Akkord ins Echo soll. Loslassen, und nur das fliegt weiter.
+4. Mit den Kills Platz machen: Bass weg, Mitten weg, Höhen weg, oder mit ONLY nur ein Band stehen lassen.
+   Das Echo bekommt die Musik vor den Kills. Du kannst also alles wegnehmen und trotzdem ins Echo werfen.
+5. PUSH lässt das Echo überkochen, HOLD hält die Schleife, CUT nimmt es kurz weg, GLO macht alles wieder sauber.
+
+Echo und Federhall bekommen die Musik ohne ihren Bass. So kommt ein ganzer Track als Echo zurück und nicht
+als Dröhnen.
+
 ## Die Bedienung
 
 ![die Bedienung](docs/dubify/cheatsheet.png)
@@ -66,9 +81,9 @@ Jedes Licht bedeutet genau eine Sache. Eine dunkle Taste ist aus oder tut gerade
 
 ## Die sechzehn Studios
 
-ALGORITHM drehen. Jedes Studio ist eine Art zu mischen: eigenes Echo, eigener Federhall, eigene Sättigung und
-eigenes Bandrauschen, eigene Maschinen auf den Tasten und eigene Farben am Bildschirm. Ein Studio setzt den
-Charakter und lässt Sends, Pegel und den Phaser-Schalter in Ruhe. Es sind dubifys eigene Fassungen von Schulen
+ALGORITHM drehen. Jedes Studio ist eine Art zu mischen: eigenes Echo, eigener Federhall, wie heiß und wie
+rauschig das Band des Echos läuft, eigene Maschinen auf den Tasten und eigene Farben am Bildschirm. Ein Studio
+färbt die Effekte und nie die Musik selbst, und es lässt Sends, Pegel und den Phaser-Schalter in Ruhe. Es sind dubifys eigene Fassungen von Schulen
 des Dub, von den ersten Pulten in Kingston bis heute; Namen und Zeichnungen sind eigene.
 
 ![Die sechzehn Studios](docs/dubify/studios.png)
@@ -76,7 +91,7 @@ des Dub, von den ersten Pulten in Kingston bis heute; Namen und Zeichnungen sind
 | Studio | Charakter |
 |---|---|
 | BIG KNOB | Hochpass in Stufen, Federhall-Schläge, Testtöne |
-| ARK | ausgeleiertes Bandecho, tiefer Phaser, alles dicht |
+| ARK | ausgeleiertes, heißes Bandecho und tiefer Phaser |
 | DOORBELL | Geräusche über den Rhythmus geworfen |
 | MIDNIGHT | karg und dunkel |
 | FAR EAST | die Melodika, in Moll |
@@ -84,10 +99,10 @@ des Dub, von den ersten Pulten in Kingston bis heute; Namen und Zeichnungen sind
 | LAB | sauber und weit, Echo-Explosionen, Strahlen |
 | DIGITAL | 1985: trocken, hell, computerisiert |
 | BRONX | trüb, rauschend, tief |
-| WARRIOR | das Soundsystem: Sirene, langes Echo, heißer Vorverstärker |
+| WARRIOR | das Soundsystem: Sirene und langes, heißes Echo |
 | LOVERS | poliert und süß |
 | CRAZY | helle Triolen-Echos, Phasing, Effekte bis zum Anschlag |
-| NOISE | hart: Verzerrung, kurzer lauter Raum |
+| NOISE | hart: verzerrtes Echo, kurzer lauter Raum |
 | DEEP | Ambient: Echos lösen sich in einem sehr langen Raum auf |
 | BERLIN | Dub Techno: dunkle Echos, ein Bett aus Rauschen |
 | HALFSTEP | Subbass, Raum, dunkler Hall |

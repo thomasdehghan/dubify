@@ -10,7 +10,10 @@
   V15, with the install page in Chrome). After the update the FM-1 answers over USB as `FM-1_8382101`
   with the build hash of this package. The speaker picture shows, the keys make sound, and
   music from a phone arrives over Bluetooth. Nothing beyond that has been checked on the device yet.
-- **Sound core** (`app/dubify/dub.c`): 31 measurements on a computer. Kills, filter, echo timing, boiling
+- **The way of the music** (`make -C tests/dubify path`): a loud, flat-topped track comes in as Bluetooth
+  audio in the simulator. Untouched it leaves to the last step of the 24-bit output (in a studio with tape
+  hiss, but for the hiss, 72 dB down), and the echo of a whole track carries its bass 55 dB below its middle.
+- **Sound core** (`app/dubify/dub.c`): 42 measurements on a computer. Kills, filter, echo timing, boiling
   over stays bounded, hold, cut, push, spring decay, phaser, every machine sound. `make -C tests/dubify core`
 - **The app in M-VAVE's simulator**: the firmware's own app code on a computer. A script plays keys,
   buttons and knobs, a riddim comes in as Bluetooth audio. Sound and screen are recorded.

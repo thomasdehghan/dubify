@@ -33,5 +33,19 @@
   TAP TEMPO (a flash on every beat), SEL (filter on), OCT-/OCT+ (which eight sounds), PLAY (steady: music over
   Bluetooth; on the beat: the sequencer). Fixed: lights that should be on at power-on (the page) stayed dark
   until something changed. Everything is rewritten every two seconds.
+- The sound, after "everything sounds muddy over Bluetooth". Measured with a loud track: at power-on the desk
+  added 14 % distortion to untouched music (the drive stage that came with the studios, and a static soft
+  clip from -3 dB), and a whole track thrown into the echo came back with 95 % of its energy below 200 Hz.
+  - Untouched, a track now leaves sample for sample as it came in. The three bands are in the way only while
+    a kill or the DRIVE knob needs them.
+  - A look-ahead limiter at the output in place of the soft clip: it turns down, it does not bend.
+  - Echo and spring get the music without its bass (280 Hz), taken after the sweep filter and before the
+    kills. With everything killed a throw still echoes.
+  - The echo loop loses bass and top with every pass, and its filters sit where they were meant to (they
+    were an octave low: the first repeat was dull above 600 Hz). The spring's return is brighter.
+  - A throw comes back as loud as what was thrown; the studios' feedback is shorter, five or six repeats.
+  - Studios colour the effects only. What was a drive on the music is now ECHO DRIVE, how hot the echo's
+    tape is recorded. The DRIVE knob (MIX, 4) drives bass and middle each on their own, and is at 0.
+  - Tap tempo takes all the taps of a run, first to last.
 - PLAY cannot start the phone: the Bluetooth library of FM1 Open carries the music profile only, no remote
   control (AVRCP). PLAY stays the sequencer's start and stop, with MIDI clock.

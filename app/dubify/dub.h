@@ -21,6 +21,7 @@
 #define DUB_REEDS     4          /* reed (melodica-like) voices */
 #define DUB_AP_STAGES 40         /* dispersion stages per spring */
 #define DUB_SPRING_MAX 1024
+#define DUB_LOOKAHEAD  48         /* the limiter sees 1.1 ms ahead */
 
 enum dub_param {
     DUB_P_DECK_LEVEL,   /* 0..1 */
@@ -28,8 +29,8 @@ enum dub_param {
     DUB_P_DECK_MID,
     DUB_P_DECK_HIGH,
     DUB_P_DECK_FILTER,  /* -1 low-pass .. 0 off .. +1 high-pass */
-    DUB_P_DECK_ECHO,    /* send */
-    DUB_P_DECK_REV,     /* send */
+    DUB_P_DECK_ECHO,    /* send: taken after the sweep filter and before the kills, without the bass */
+    DUB_P_DECK_REV,     /* send, the same tap */
     DUB_P_MACH_LEVEL,
     DUB_P_MACH_ECHO,
     DUB_P_MACH_REV,
@@ -44,8 +45,9 @@ enum dub_param {
     DUB_P_REV_LEVEL,
     DUB_P_MASTER,
     DUB_P_PHASER,       /* 0 off .. 1 deep: a four-stage phaser on the deck */
-    DUB_P_DRIVE,        /* 0 clean .. 1 hard: the desk and the tape pushed, at even loudness */
+    DUB_P_DRIVE,        /* 0 clean .. 1 hard: the music pushed, bass and middle each on their own, at even loudness */
     DUB_P_HISS,         /* 0..1: tape noise in the echo and the spring */
+    DUB_P_ECHO_DRIVE,   /* 0 clean .. 1 hard: how hot the echo's tape is recorded; the music itself stays clean */
     DUB_P_COUNT
 };
 
@@ -98,9 +100,16 @@ typedef struct dub {
     volatile uint8_t q_write, q_read;
     /* smoothed gains */
     dub_ramp g_deck, g_low, g_mid, g_high, g_dsend, g_drev;
-    dub_ramp g_mach, g_msend, g_mrev, g_echo, g_rev, g_master, g_e2r, g_phaser;
+    dub_ramp g_mach, g_msend, g_mrev, g_echo, g_rev, g_master, g_e2r, g_phaser, g_iso;
     float ph_z[2][4], ph_fb[2], ph_a[2], ph_lfo;
     float drv;                      /* drive, smoothed */
+    /* the sends: what the echo and the spring get from the music */
+    dub_bq send_hp;
+    dub_bqs s_send;
+    float send_lp;
+    /* the limiter at the output */
+    float lim_l[DUB_LOOKAHEAD], lim_r[DUB_LOOKAHEAD], lim_env, lim_g;
+    unsigned lim_pos, lim_hold;
     /* deck */
     dub_bq lp1, hp1, lp2, hp2, ap2;
     dub_bqs s_lp1[2][2], s_hp1[2][2], s_lp2[2][2], s_hp2[2][2], s_ap2[2];
@@ -118,7 +127,7 @@ typedef struct dub {
     /* echo */
     int16_t tape[DUB_ECHO_MAX];
     int ew;
-    float e_delay, e_fb, e_hp, e_lp1, e_lp2, e_wow, e_flut;
+    float e_delay, e_fb, e_hp, e_hp2, e_lp1, e_lp2, e_wow, e_flut;
     int hold_d;
     uint8_t holding;
     /* spring */

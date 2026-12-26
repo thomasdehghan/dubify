@@ -33,6 +33,24 @@ static double deck_gain(double hz)
     }
     return db(sqrt(so / si));
 }
+/* a stand-in for a loud finished track: bass, middle, top, flat-topped; the sides differ */
+static float music(long n, int side)
+{
+    double t = (double)n / DUB_SR;
+    double x = 0.7 * sin(2 * M_PI * 55.0 * t) + 0.5 * sin(2 * M_PI * 440.3 * t + 0.4 * side) + 0.3 * sin(2 * M_PI * 3301.0 * t)
+             + 0.2 * sin(2 * M_PI * 9007.0 * t + 1.1 * side);
+    return (float)(x > 0.97 ? 0.97 : x < -0.97 ? -0.97 : x);
+}
+/* amplitude of one frequency in a stretch of sound */
+static double tone_level(const float *x, long n, double hz)
+{
+    double a = 0, b = 0;
+    for (long i = 0; i < n; ++i) {
+        double w = 0.5 - 0.5 * cos(2 * M_PI * i / (n - 1));
+        a += w * x[i] * sin(2 * M_PI * hz * i / DUB_SR); b += w * x[i] * cos(2 * M_PI * hz * i / DUB_SR);
+    }
+    return 4.0 * sqrt(a * a + b * b) / n;
+}
 static void fresh(void)
 {
     dub_init(&d);
@@ -213,7 +231,123 @@ int main(void)
         check(hi - lo > 1.5 && hi < 6.5, "phaser on: level at 900 Hz moves over time (spread)", hi - lo, "dB");
     }
 
-    /* 14. cost on this machine (the FM-1 itself has to be measured on the device) */
+    /* 14. the music itself. A stand-in for a finished track: bass, middle and top, flat-topped
+     * the way a loud master is, the two sides different. Untouched it must leave as it came. */
+    {
+        fresh();
+        long bad = 0; double worst_diff = 0;
+        for (int b = 0; b < 2 * DUB_SR / N; ++b) {
+            for (int i = 0; i < N; ++i) { in[2 * i] = music((long)b * N + i, 0); in[2 * i + 1] = music((long)b * N + i, 1); }
+            dub_process(&d, in, out, N);
+            for (int i = 0; i < N; ++i) {
+                long n = (long)b * N + i - DUB_LOOKAHEAD;
+                if (b < 4) continue;                                /* the master level set a moment ago is still arriving */
+                double dl = fabs(out[2 * i] - music(n, 0)), dr = fabs(out[2 * i + 1] - music(n, 1));
+                if (dl > 0 || dr > 0) ++bad;
+                if (dl > worst_diff) worst_diff = dl;
+                if (dr > worst_diff) worst_diff = dr;
+            }
+        }
+        check(bad == 0, "a loud track, nothing touched: samples that differ from the input", (double)bad, "");
+        /* a kill and back: the straight way again once the kill is out */
+        dub_set(&d, DUB_P_DECK_LOW, 0.0f);
+        long base = 2L * DUB_SR / N; double killed = 0, there = 0;
+        for (int b = 0; b < DUB_SR / N; ++b) {
+            for (int i = 0; i < N; ++i) { in[2 * i] = music((base + b) * N + i, 0); in[2 * i + 1] = music((base + b) * N + i, 1); }
+            dub_process(&d, in, out, N);
+            if (b > 40) for (int i = 0; i < N; ++i) { killed += out[2 * i] * out[2 * i]; there += in[2 * i] * in[2 * i]; }
+        }
+        check(db(sqrt(killed / there)) < -3.0, "bass killed: the track loses level", db(sqrt(killed / there)), "dB");
+        dub_set(&d, DUB_P_DECK_LOW, 1.0f);
+        base += DUB_SR / N; bad = 0;
+        for (int b = 0; b < DUB_SR / N; ++b) {
+            for (int i = 0; i < N; ++i) { in[2 * i] = music((base + b) * N + i, 0); in[2 * i + 1] = music((base + b) * N + i, 1); }
+            dub_process(&d, in, out, N);
+            if (b >= DUB_SR / N / 4) for (int i = 0; i < N; ++i) {
+                long n = (base + b) * N + i - DUB_LOOKAHEAD;
+                if (out[2 * i] != music(n, 0) || out[2 * i + 1] != music(n, 1)) ++bad;
+            }
+        }
+        check(bad == 0, "kill released: a quarter second on, samples that differ again", (double)bad, "");
+    }
+
+    /* 15. the limiter: a tone 6 dB over comes out under the ceiling, turned down, not bent */
+    {
+        fresh();
+        static float cap[DUB_SR];
+        double peak = 0;
+        for (int b = 0; b < 3 * DUB_SR / N; ++b) {
+            for (int i = 0; i < N; ++i) in[2 * i] = in[2 * i + 1] = 1.95f * (float)sin(2 * M_PI * 1000.0 * ((long)b * N + i) / DUB_SR);
+            dub_process(&d, in, out, N);
+            long at = (long)b * N - 2L * DUB_SR;
+            for (int i = 0; i < N; ++i) {
+                if (fabs(out[2 * i]) > peak) peak = fabs(out[2 * i]);
+                if (at + i >= 0 && at + i < DUB_SR) cap[at + i] = out[2 * i];
+            }
+        }
+        double f1 = tone_level(cap, DUB_SR, 1000.0), rest = 0;
+        for (int k = 2; k <= 9; ++k) { double h = tone_level(cap, DUB_SR, 1000.0 * k); rest += h * h; }
+        check(peak <= 0.9901, "limiter, 1 kHz at 6 dB over: peak", peak, "");
+        check(db(sqrt(rest) / f1) < -60.0, "limiter, 1 kHz at 6 dB over: harmonics against the tone", db(sqrt(rest) / f1), "dB");
+        /* bass and a tone together, 3.5 dB over: the bass must not print itself onto the tone */
+        fresh();
+        for (int b = 0; b < 3 * DUB_SR / N; ++b) {
+            for (int i = 0; i < N; ++i) {
+                long n = (long)b * N + i;
+                in[2 * i] = in[2 * i + 1] = (float)(1.0 * sin(2 * M_PI * 60.0 * n / DUB_SR) + 0.45 * sin(2 * M_PI * 1000.0 * n / DUB_SR));
+            }
+            dub_process(&d, in, out, N);
+            long at = (long)b * N - 2L * DUB_SR;
+            for (int i = 0; i < N; ++i) if (at + i >= 0 && at + i < DUB_SR) cap[at + i] = out[2 * i];
+        }
+        f1 = tone_level(cap, DUB_SR, 1000.0); rest = 0;
+        for (int k = -3; k <= 3; ++k) if (k) { double h = tone_level(cap, DUB_SR, 1000.0 + 60.0 * k); rest += h * h; }
+        check(db(sqrt(rest) / f1) < -50.0, "limiter, 60 Hz + 1 kHz over: the bass on the tone (sidebands)", db(sqrt(rest) / f1), "dB");
+    }
+
+    /* 16. the sends. A whole track thrown into the echo must come back without its bass,
+     * and the kills must not starve the echo. */
+    {
+        static float cap[DUB_SR / 2];
+        fresh(); dub_set(&d, DUB_P_ECHO_TIME, 0.5f); dub_set(&d, DUB_P_ECHO_FEEDBACK, 0.5f);
+        (void)run(2, 0, 1, &pk, &fin);                              /* the tape motor settles on its speed */
+        dub_throw(&d, 1);
+        for (int b = 0; b < DUB_SR / N; ++b) {                       /* one second: half thrown, half the first repeat */
+            if (b == DUB_SR / N / 2) dub_throw(&d, 0);
+            for (int i = 0; i < N; ++i) {
+                long n = (long)b * N + i;
+                float x = b < DUB_SR / N / 2 ? (float)(0.3 * sin(2 * M_PI * 60.0 * n / DUB_SR) + 0.3 * sin(2 * M_PI * 1000.0 * n / DUB_SR)) : 0.0f;
+                in[2 * i] = in[2 * i + 1] = x;
+            }
+            dub_process(&d, in, out, N);
+            long at = (long)b * N - DUB_SR / 2 - 2000;
+            for (int i = 0; i < N; ++i) if (at + i >= 0 && at + i < DUB_SR / 2 - 4000) cap[at + i] = out[2 * i];
+        }
+        double lo = tone_level(cap, DUB_SR / 2 - 4000, 60.0), mid = tone_level(cap, DUB_SR / 2 - 4000, 1000.0);
+        check(db(mid / 0.3) > -4.0 && db(mid / 0.3) < 3.0, "throw: the first repeat of a 1 kHz tone against the tone", db(mid / 0.3), "dB");
+        check(db(lo / mid) < -25.0, "throw: 60 Hz in the echo against 1 kHz (both thrown alike)", db(lo / mid), "dB");
+        /* the middle killed: nothing of the tone on the desk, but a throw still echoes it */
+        fresh(); dub_set(&d, DUB_P_ECHO_TIME, 0.5f); dub_set(&d, DUB_P_DECK_MID, 0.0f);
+        (void)run(2, 0, 1, &pk, &fin);
+        double dry = 0; long nd = 0;
+        for (int b = 0; b < DUB_SR / N; ++b) {
+            if (b == DUB_SR / N / 4) dub_throw(&d, 1);
+            if (b == DUB_SR / N / 2) dub_throw(&d, 0);
+            for (int i = 0; i < N; ++i) {
+                long n = (long)b * N + i;
+                in[2 * i] = in[2 * i + 1] = b < DUB_SR / N / 2 ? (float)(0.3 * sin(2 * M_PI * 1000.0 * n / DUB_SR)) : 0.0f;
+            }
+            dub_process(&d, in, out, N);
+            if (b > 20 && b < DUB_SR / N / 4) for (int i = 0; i < N; ++i) { dry += out[2 * i] * out[2 * i]; ++nd; }
+            long at = (long)b * N - 3L * DUB_SR / 4 - 2000;
+            for (int i = 0; i < N; ++i) if (at + i >= 0 && at + i < DUB_SR / 4 - 4000) cap[at + i] = out[2 * i];
+        }
+        mid = tone_level(cap, DUB_SR / 4 - 4000, 1000.0);
+        check(db(sqrt(dry / nd) / 0.212) < -30.0, "middle killed: the 1 kHz tone on the desk", db(sqrt(dry / nd) / 0.212), "dB");
+        check(db(mid / 0.3) > -6.0, "middle killed, then thrown: the echo still carries the tone", db(mid / 0.3), "dB");
+    }
+
+    /* 17. cost on this machine (the FM-1 itself has to be measured on the device) */
     fresh(); dub_set(&d, DUB_P_DECK_ECHO, 0.5f); dub_set(&d, DUB_P_DECK_REV, 0.3f);
     for (int i = 0; i < 4; ++i) dub_fx(&d, DUB_M_SIREN, i, 1);
     for (int i = 0; i < 4; ++i) dub_reed(&d, 60 + 3 * i, 1);

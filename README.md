@@ -17,12 +17,16 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
 
 ## What it does
 
+- **The music stays the music.** Untouched, a track leaves the FM-1 sample for sample as it came in. Nothing
+  colours it until you do; a limiter at the output turns the level down when effects pile up, it does not clip.
 - **The deck.** Three kill switches (bass, mids, highs), ONLY keys that leave one band, a sweep filter
   (low-pass to the left, high-pass to the right), a step mode with fixed high-pass steps (SEQ), a phaser.
 - **CLEAN.** One switch (GLO) takes every effect away: the music passes dry, kills, hold and filter let
   go, echo and spring fall silent and run empty. Press it again and the desk is back as the knobs were left.
-- **The echo.** A tape echo in time with the music (tap the tempo, or it follows the sequencer). THROW sends
-  the music in while held. PUSH makes it boil over, HOLD keeps the loop, CUT mutes it for a moment.
+- **The echo.** A tape echo in time with the music (tap the tempo, the more taps the truer; or it follows the
+  sequencer). THROW sends the music in while held. What the echo and the spring get is the music without its
+  bass, taken before the kills: a whole track comes back as an echo and not as rumble, and with everything
+  killed a throw still echoes what you no longer hear. PUSH makes it boil over, HOLD keeps the loop, CUT mutes it for a moment.
   Turn the time and the pitch bends, like tape.
 - **The spring.** A spring reverb, and a key that kicks it.
 - **The machines.** Sirens, drops, lasers, a bank of sixteen effects, a motor siren, a sub boom, a test
@@ -48,9 +52,9 @@ Every light means one thing. A dark key or button is off, or does nothing right 
 
 ## The sixteen studios
 
-Turn ALGORITHM. Each studio is a way of mixing: its own echo, spring, drive and tape hiss, its own machines on
-the keys and its own paint on the screen. A studio sets the character and leaves your sends, levels and the
-phaser switch alone. They are dubify's own takes on schools of dub, from the first desks in Kingston to today;
+Turn ALGORITHM. Each studio is a way of mixing: its own echo and spring, how hot and how hissy the echo's tape
+is, its own machines on the keys and its own paint on the screen. A studio colours the effects and never the
+music itself, and it leaves your sends, levels and the phaser switch alone. They are dubify's own takes on schools of dub, from the first desks in Kingston to today;
 the names and drawings are dubify's own.
 
 ![The sixteen studios](docs/dubify/studios.png)
@@ -58,7 +62,7 @@ the names and drawings are dubify's own.
 | Studio | Character |
 |---|---|
 | BIG KNOB | stepped high-pass, spring crashes, test tones |
-| ARK | a worn tape echo, a deep phaser, everything thick |
+| ARK | a worn, hot tape echo and a deep phaser |
 | DOORBELL | sound effects thrown over the rhythm |
 | MIDNIGHT | sparse and dark |
 | FAR EAST | the reed, in a minor key |
@@ -66,10 +70,10 @@ the names and drawings are dubify's own.
 | LAB | clean and wide open, echo explosions, rays |
 | DIGITAL | 1985: dry, bright, computerised |
 | BRONX | murky, hissing, deep |
-| WARRIOR | the sound system: siren, long echo, a hot preamp |
+| WARRIOR | the sound system: siren and a long, hot echo |
 | LOVERS | polished and sweet |
 | CRAZY | bright triplet echoes, phasing, effects to the limit |
-| NOISE | hard: distortion, a short loud room |
+| NOISE | hard: a distorted echo, a short loud room |
 | DEEP | ambient: echoes dissolving in a very long room |
 | BERLIN | dub techno: dark echoes, a bed of hiss |
 | HALFSTEP | sub weight, space, a dark room |

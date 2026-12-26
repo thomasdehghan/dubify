@@ -71,18 +71,43 @@ static inline float sat(float x)
     float x2 = x * x;
     return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
-static inline float limit(float x)
+/* The output limiter. Under the threshold nothing happens to the signal at all: a loud
+ * finished track passes sample for sample. Above it the level is turned down, both sides
+ * together, by a gain that moves slowly compared with the music, so nothing is bent the
+ * way a clipper bends it. It looks 1.1 ms ahead, so the gain is already down when the
+ * peak arrives. */
+#define LIM_T     0.975f        /* threshold */
+#define LIM_CEIL  0.99f         /* nothing leaves above this */
+#define LIM_ATT   0.1f          /* per sample: down within the look-ahead */
+#define LIM_REL   1.5e-4f       /* per sample: back in about 150 ms */
+#define LIM_HOLD  (DUB_SR / 50 + DUB_LOOKAHEAD)     /* 20 ms: bass does not ride the gain */
+static inline void limit(dub_t *d, float l, float r, float *out)
 {
-    float a = f_abs(x);
-    if (a <= 0.7f) return x;
-    float y = 0.7f + 0.29f * sat((a - 0.7f) * (1.0f / 0.29f));
-    return x < 0 ? -y : y;
+    float pk = f_abs(l), b = f_abs(r);
+    if (b > pk) pk = b;
+    if (pk >= d->lim_env) { d->lim_env = pk; d->lim_hold = LIM_HOLD; }
+    else if (d->lim_hold) --d->lim_hold;
+    else {
+        d->lim_env += (pk - d->lim_env) * LIM_REL;
+        if (d->lim_env < 1e-6f) d->lim_env = 0.0f;      /* silence: rest at nothing, not at a vanishing number */
+    }
+    float want = d->lim_env > LIM_T ? LIM_T / d->lim_env : 1.0f;
+    d->lim_g = want < d->lim_g ? d->lim_g + (want - d->lim_g) * LIM_ATT : want;
+    unsigned at = d->lim_pos;
+    out[0] = f_clamp(d->lim_l[at] * d->lim_g, -LIM_CEIL, LIM_CEIL);
+    out[1] = f_clamp(d->lim_r[at] * d->lim_g, -LIM_CEIL, LIM_CEIL);
+    d->lim_l[at] = l; d->lim_r[at] = r;
+    d->lim_pos = at + 1U >= DUB_LOOKAHEAD ? 0U : at + 1U;
 }
 static inline float noise(dub_t *d)
 {
     d->rng = d->rng * 1664525U + 1013904223U;
     return (float)(int32_t)d->rng * (1.0f / 2147483648.0f);
 }
+/* Coefficient for the plain one-pole y += c * (x - y), corner at hz. */
+static inline float pole(float hz, float rate) { return 1.0f - exp2_fast(-9.0647f * hz / rate); }
+/* The spring's damping keeps its older coefficient, which with the same plain update puts
+ * the corner near half of hz; its decay was tuned that way. */
 static inline float one_pole(float hz, float rate)
 {
     float g = tan_rad(3.14159265f * hz / rate);
@@ -93,8 +118,12 @@ static inline float coef_tau(float seconds) { return TT / (seconds + TT); }
 /* ------------------------------------------------------------ ramps, biquads */
 static inline void ramp_to(dub_ramp *r, float target, int n)
 {
+    /* a ramp ends a hair beside its target; the next block puts it exactly on it, so a
+     * gain of 1 is 1 and the music under it is not changed in its last bit */
+    float diff = target - r->cur;
     r->target = target;
-    r->step = (target - r->cur) / (float)n;
+    if (diff < 1e-5f && diff > -1e-5f) { r->cur = target; r->step = 0.0f; }
+    else r->step = diff / (float)n;
 }
 static inline float ramp_next(dub_ramp *r) { r->cur += r->step; return r->cur; }
 
@@ -430,7 +459,15 @@ static void take_posted(dub_t *d)
 }
 
 /* ------------------------------------------------------------ tape echo */
-static inline float echo_step(dub_t *d, float in, float lp_c, float makeup)
+/* The loop loses its bass (two poles at LOOP_HP_HZ) and its top (two poles at the tone)
+ * with every pass, so a repeat is thinner than the one before, and what is left when the
+ * feedback is at the top is the middle: 550 Hz with the tone dark, 1.5 kHz with it bright. */
+#define LOOP_HP_HZ 200.0f
+#define ECHO_RETURN 2.0f        /* with the level at 65 the first repeat of a throw is as loud as what was thrown; above, louder */
+#define MAKEUP_A   1.1005f      /* 1 / (the loop's best gain), fitted over the tone: A + dark * (B + dark * C) */
+#define MAKEUP_B   0.0311f
+#define MAKEUP_C   0.2179f
+static inline float echo_step(dub_t *d, float in, float lp_c, float makeup, float hp_c, float rec, float play)
 {
     const int n = DUB_ECHO_MAX;
     float y;
@@ -467,17 +504,19 @@ static inline float echo_step(dub_t *d, float in, float lp_c, float makeup)
         float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
         y = (((c3 * fr + c2) * fr + c1) * fr + y1) * (1.0f / 32768.0f);
     }
-    d->e_hp += 0.01127f * (y - d->e_hp);                /* 80 Hz out of the loop */
+    d->e_hp += hp_c * (y - d->e_hp);
     y -= d->e_hp;
+    d->e_hp2 += hp_c * (y - d->e_hp2);
+    y -= d->e_hp2;
     d->e_lp1 += lp_c * (y - d->e_lp1);
     d->e_lp2 += lp_c * (d->e_lp1 - d->e_lp2);
     y = d->e_lp2;
     if (!d->hold) {
         float hiss = d->e_fb > 1.0f ? noise(d) * 6e-4f : 0.0f;   /* lets it start by itself */
-        d->tape[d->ew] = (int16_t)(sat(in + y * d->e_fb + hiss) * 32767.0f);
+        d->tape[d->ew] = (int16_t)(sat(in * rec + y * d->e_fb + hiss) * 32767.0f);
     }
     if (++d->ew >= n) d->ew = 0;
-    return y;
+    return y * play;
 }
 
 /* ------------------------------------------------------------ spring */
@@ -501,6 +540,11 @@ static inline float spring_run(dub_spring *s, float x, float a, float g, float d
 }
 
 /* ------------------------------------------------------------ setup */
+/* What the echo and the spring get from the music is the music without its bass: a whole
+ * track thrown into an echo otherwise comes back as rumble. Second order below, first
+ * order above (which also keeps the half-rate bus free of what it cannot carry). */
+#define SEND_HP_HZ 280.0f
+#define SEND_LP_C  0.6311f      /* 7 kHz */
 void dub_set(dub_t *d, int param, float value)
 {
     if (!d || param < 0 || param >= DUB_P_COUNT) return;
@@ -528,7 +572,7 @@ void dub_init(dub_t *d)
         [DUB_P_DECK_LEVEL] = 1.0f, [DUB_P_DECK_LOW] = 1.0f, [DUB_P_DECK_MID] = 1.0f, [DUB_P_DECK_HIGH] = 1.0f,
         [DUB_P_MACH_LEVEL] = 0.7f, [DUB_P_MACH_ECHO] = 0.5f, [DUB_P_MACH_REV] = 0.15f,
         [DUB_P_ECHO_TIME] = 0.375f, [DUB_P_ECHO_FEEDBACK] = 0.5f, [DUB_P_ECHO_TONE] = 0.5f,
-        [DUB_P_ECHO_WOW] = 0.3f, [DUB_P_ECHO_LEVEL] = 0.9f, [DUB_P_ECHO_TO_REV] = 0.1f,
+        [DUB_P_ECHO_WOW] = 0.3f, [DUB_P_ECHO_LEVEL] = 0.65f, [DUB_P_ECHO_TO_REV] = 0.1f,
         [DUB_P_REV_DECAY] = 0.5f, [DUB_P_REV_TONE] = 0.5f, [DUB_P_REV_LEVEL] = 0.7f,
         [DUB_P_MASTER] = 0.9f,
     };
@@ -545,6 +589,8 @@ void dub_init(dub_t *d)
     d->rng = 0x2545f491U;
     design(220.0f, &d->lp1, &d->hp1, 0);
     design(2400.0f, &d->lp2, &d->hp2, &d->ap2);
+    design(SEND_HP_HZ, 0, &d->send_hp, 0);
+    d->lim_g = 1.0f;
     d->g_deck.cur = d->par[DUB_P_DECK_LEVEL];
     d->g_low.cur = d->g_mid.cur = d->g_high.cur = 1.0f;
     d->g_mach.cur = d->par[DUB_P_MACH_LEVEL];
@@ -629,19 +675,35 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
             d->ph_a[c] = (1.0f - g) / (1.0f + g);
         }
     }
-    const float e_lp = one_pole(900.0f * exp2_fast(3.0f * p[DUB_P_ECHO_TONE]), DUB_FX_SR);
+    const float e_lp = pole(1500.0f * exp2_fast(2.6f * p[DUB_P_ECHO_TONE]), DUB_FX_SR);    /* 1.5 .. 9 kHz */
+    const float e_hp = pole(LOOP_HP_HZ, DUB_FX_SR);
     /* the loop's filters cost a little level; make it up so that 1 means 1 */
-    const float e_makeup = 1.02f + 0.12f * (1.0f - p[DUB_P_ECHO_TONE]) * (1.0f - p[DUB_P_ECHO_TONE]);
+    const float dark = 1.0f - p[DUB_P_ECHO_TONE];
+    const float e_makeup = MAKEUP_A + dark * (MAKEUP_B + dark * MAKEUP_C);
+    /* echo drive: the tape recorded hotter and played back quieter, so that a throw at an
+     * everyday level comes back as loud as it would clean, only thicker */
+    const float e_rec = 1.0f + 2.5f * p[DUB_P_ECHO_DRIVE], e_play = ECHO_RETURN * 0.25f / sat(0.25f * e_rec);
     const float rt = 0.6f * exp2_fast(2.9f * p[DUB_P_REV_DECAY]);            /* seconds */
     const float g0 = exp2_fast(-9.966f * 0.040f / rt), g1 = -exp2_fast(-9.966f * 0.048f / rt);
     const float damp = one_pole(3000.0f * exp2_fast(p[DUB_P_REV_TONE]), DUB_FX_SR);
-    const float r_out = one_pole(2500.0f * exp2_fast(1.1f * p[DUB_P_REV_TONE]), DUB_FX_SR);
-    /* drive: the deck pushed into the curve, turned back down so that music at an everyday
-     * level (a third of full scale) comes out as loud as it went in */
+    const float r_out = pole(2200.0f * exp2_fast(1.2f * p[DUB_P_REV_TONE]), DUB_FX_SR);     /* 2.2 .. 5 kHz */
+    /* drive: bass and middle pushed into the curve each on their own (so the bass does not
+     * pump the rest), the top left clean; turned back down so that music at an everyday
+     * level comes out as loud as it went in. At 0 the music is not touched. */
     d->drv += (p[DUB_P_DRIVE] - d->drv) * 0.2f;
     const int driving = d->drv > 0.002f;
-    const float drive_in = 1.0f + 3.0f * d->drv, drive_out = 0.35f / sat(0.35f * drive_in);
+    const float drive_in = 1.0f + 3.0f * d->drv, drive_out = 0.2f / sat(0.2f * drive_in);
     const float hiss = p[DUB_P_HISS] * 0.012f;
+    /* With all three bands in and nothing driven, the music takes the straight way and
+     * leaves exactly as it came. The bands sum to the same loudness at every pitch but
+     * turn the phase, and a loud finished track, flat-topped as it is, comes out of that
+     * with higher peaks than it went in with: so they are in the way only while a kill
+     * (or the drive) needs them. They keep running. Into the bands it goes at once, in
+     * the block in which the kill moves; back to the straight way it goes over 30 ms,
+     * slowly enough that the turning phase is not heard as a tick. */
+    const int banded = p[DUB_P_DECK_LOW] < 1.0f || p[DUB_P_DECK_MID] < 1.0f || p[DUB_P_DECK_HIGH] < 1.0f
+                    || d->g_low.cur < 0.9999f || d->g_mid.cur < 0.9999f || d->g_high.cur < 0.9999f || driving;
+    ramp_to(&d->g_iso, banded ? 1.0f : d->g_iso.cur > 0.1f ? d->g_iso.cur - 0.1f : 0.0f, frames);
 
     for (int i = 0; i < frames; i += 2) {
         float dl[2], dr[2];
@@ -649,11 +711,23 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
             if ((d->tick++ & (TICK - 1)) == 0) control_tick(d);
             float x[2] = { in ? in[2 * (i + j)] : 0.0f, in ? in[2 * (i + j) + 1] : 0.0f };
             float gl = ramp_next(&d->g_low), gm = ramp_next(&d->g_mid), gh = ramp_next(&d->g_high);
-            float gd = ramp_next(&d->g_deck), gp = ramp_next(&d->g_phaser);
+            float gd = ramp_next(&d->g_deck), gp = ramp_next(&d->g_phaser), iso = ramp_next(&d->g_iso);
+            float send = 0.0f;
             for (int c = 0; c < 2; ++c) {
-                float low = bq(&d->lp1, &d->s_lp1[c][1], bq(&d->lp1, &d->s_lp1[c][0], x[c]));
+                /* the sweep filter first: it shapes the music for the desk and for the sends alike */
+                float y = x[c];
+                float v3 = y - d->f_ic2[c];
+                float v1 = d->f_a1 * d->f_ic1[c] + d->f_a2 * v3;
+                float v2 = d->f_ic2[c] + d->f_a2 * d->f_ic1[c] + d->f_a3 * v3;
+                d->f_ic1[c] = 2.0f * v1 - d->f_ic1[c];
+                d->f_ic2[c] = 2.0f * v2 - d->f_ic2[c];
+                float f = d->f_hp ? y - d->f_k * v1 - v2 : v2;
+                y += (f - y) * d->f_mix;
+                send += y;                              /* the sends leave here, before the kills */
+                /* three bands, each with its kill */
+                float low = bq(&d->lp1, &d->s_lp1[c][1], bq(&d->lp1, &d->s_lp1[c][0], y));
                 low = bq(&d->ap2, &d->s_ap2[c], low);
-                float rest = bq(&d->hp1, &d->s_hp1[c][1], bq(&d->hp1, &d->s_hp1[c][0], x[c]));
+                float rest = bq(&d->hp1, &d->s_hp1[c][1], bq(&d->hp1, &d->s_hp1[c][0], y));
                 float mid = bq(&d->lp2, &d->s_lp2[c][1], bq(&d->lp2, &d->s_lp2[c][0], rest));
                 float high = bq(&d->hp2, &d->s_hp2[c][1], bq(&d->hp2, &d->s_hp2[c][0], rest));
                 low *= gl; mid *= gm; high *= gh;
@@ -662,15 +736,8 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
                     t = f_abs(mid) * gd; if (t > d->meter[DUB_MT_MID]) d->meter[DUB_MT_MID] = t;
                     t = f_abs(high) * gd; if (t > d->meter[DUB_MT_HIGH]) d->meter[DUB_MT_HIGH] = t;
                 }
-                float y = low + mid + high;
-                /* state-variable sweep filter */
-                float v3 = y - d->f_ic2[c];
-                float v1 = d->f_a1 * d->f_ic1[c] + d->f_a2 * v3;
-                float v2 = d->f_ic2[c] + d->f_a2 * d->f_ic1[c] + d->f_a3 * v3;
-                d->f_ic1[c] = 2.0f * v1 - d->f_ic1[c];
-                d->f_ic2[c] = 2.0f * v2 - d->f_ic2[c];
-                float f = d->f_hp ? y - d->f_k * v1 - v2 : v2;
-                y += (f - y) * d->f_mix;
+                if (driving) { low = sat(low * drive_in) * drive_out; mid = sat(mid * drive_in) * drive_out; }
+                y += (low + mid + high - y) * iso;
                 if (phasing) {
                     float in = y + d->ph_fb[c] * 0.45f, a = d->ph_a[c];
                     for (int k = 0; k < 4; ++k) {
@@ -681,9 +748,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
                     d->ph_fb[c] = in;
                     y += (in - y) * 0.5f * gp;
                 }
-                y *= gd;
-                if (driving) y = sat(y * drive_in) * drive_out;
-                x[c] = y;
+                x[c] = y * gd;
             }
             float m = 0.0f;
             for (unsigned v = 0; v < DUB_VOICES; ++v)
@@ -692,22 +757,23 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
                 if (d->reed[v].on) m += reed_sample(d, &d->reed[v]);
             m *= ramp_next(&d->g_mach);
             if (f_abs(m) > d->meter[DUB_MT_MACHINES]) d->meter[DUB_MT_MACHINES] = f_abs(m);
-            float mono = 0.5f * (x[0] + x[1]);
-            d->eb[d->bpos & 7] = mono * ramp_next(&d->g_dsend) + m * ramp_next(&d->g_msend);
-            d->rb[d->bpos & 7] = mono * ramp_next(&d->g_drev) + m * ramp_next(&d->g_mrev);
+            send = bq(&d->send_hp, &d->s_send, 0.5f * send);
+            d->send_lp += SEND_LP_C * (send - d->send_lp);
+            d->eb[d->bpos & 7] = d->send_lp * ramp_next(&d->g_dsend) + m * ramp_next(&d->g_msend);
+            d->rb[d->bpos & 7] = d->send_lp * ramp_next(&d->g_drev) + m * ramp_next(&d->g_mrev);
             ++d->bpos;
             dl[j] = x[0] + m;
             dr[j] = x[1] + m;
         }
         /* echo and spring, once per pair */
         float n = noise(d);
-        float e = echo_step(d, decimate(d->eb, d->bpos) + n * hiss, e_lp, e_makeup);
+        float e = echo_step(d, decimate(d->eb, d->bpos) + n * hiss, e_lp, e_makeup, e_hp, e_rec, e_play);
         float e2r = d->g_e2r.cur;
         d->crash *= 0.99819f;                              /* 25 ms */
         d->crash_lp += 0.1f * (n - d->crash_lp);
         float rin = decimate(d->rb, d->bpos) + e * e2r + n * hiss * 0.5f
                   + (d->crash_lp * 3.0f + n * 0.4f) * d->crash * d->crash_gain;
-        d->r_hp += 0.0209f * (rin - d->r_hp);              /* 150 Hz: springs carry no sub */
+        d->r_hp += 0.0209f * (rin - d->r_hp);              /* 75 Hz: springs carry no sub; the crash keeps its thump */
         rin = (rin - d->r_hp) * 0.5f;
         float s0 = spring_run(&d->spring[0], rin, 0.62f, g0, damp);
         float s1 = spring_run(&d->spring[1], rin, 0.55f, g1, damp);
@@ -727,8 +793,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
             float rv = d->ret_r[0] + (d->ret_r[1] - d->ret_r[0]) * t;
             float ge = ramp_next(&d->g_echo), gr = ramp_next(&d->g_rev), gm = ramp_next(&d->g_master);
             ramp_next(&d->g_e2r);
-            out[2 * (i + j)] = limit((dl[j] + ev * ge + lv * gr) * gm);
-            out[2 * (i + j) + 1] = limit((dr[j] + ev * ge + rv * gr) * gm);
+            limit(d, (dl[j] + ev * ge + lv * gr) * gm, (dr[j] + ev * ge + rv * gr) * gm, &out[2 * (i + j)]);
         }
         d->ret_e[0] = d->ret_e[1]; d->ret_l[0] = d->ret_l[1]; d->ret_r[0] = d->ret_r[1];
     }
