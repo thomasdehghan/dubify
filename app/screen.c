@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
 #include "dubify/dubify.h"
+#if !DUBIFY_OWNS_PANEL   /* dubify: the official groovebox pages below are kept unchanged but not built.
+                          * The FM-1's flash has no room for both; app/dubify/desk.c takes their place. */
 #include "instrument.h"
 #include "fm_patch.h"
 #include "version.h"
@@ -1818,7 +1820,6 @@ void groove_screen_init(void)
     draw(&ble);
     paint_flush();
     frame_ms = fm1_millis();
-    dubify_init();
 }
 static void select_track(int delta)
 {
@@ -2575,25 +2576,6 @@ void groove_screen_control(void)
     fm1_controls_read(&controls);
     uint32_t now = fm1_millis(), key_down = controls.keys & ~previous_keys;
     unsigned master_changed = groove_master_update(controls.knob);
-    {   /* dubify: while the desk has the panel, the groovebox keeps playing underneath */
-        struct groove_view under = {0};
-        groove_get_view(track, cursor, &under);
-        unsigned desk = dubify_control(&controls, now, paint_pixels, under.playing, under.tempo);
-        if (desk & DUBIFY_ACTIVE) {
-            if (desk & DUBIFY_TOGGLE_PLAY) (void)post(under.playing ? 0xfc : 0xfb, 0, 0, 1);
-            previous_buttons = controls.buttons;
-            previous_keys = blocked_keys = controls.keys;
-            boot_active = 0;
-            return;
-        }
-        if (desk & DUBIFY_LEFT) {                    /* back to the groovebox: redraw everything */
-            saved_cache.shown_page = ~0U;
-            led_cache = button_led_cache = 0;
-            previous_buttons = controls.buttons;
-            previous_keys = controls.keys;
-            blocked_keys |= controls.keys;
-        }
-    }
     if (master_changed && (!notice || notice == master_notice || (int32_t)(now - notice_until) >= 0)) {
         unsigned level = fm1_engine_output_level();
         if (level) {
@@ -2999,3 +2981,4 @@ static void algorithm_draw(unsigned algorithm, unsigned muted)
         number(x + 8, y + 3, i + 1, 1, 1, muted & (1U << i) ? DIM : BACK, bg);
     }
 }
+#endif /* !DUBIFY_OWNS_PANEL */

@@ -11,8 +11,8 @@
  *   SIREN, DROP, ZAP, MOTOR, BOOM, TONE (always there, whatever the kit)
  * Knobs 1-4 follow the page: HOME perform, FX echo, ENV spring, LFO machine, EDIT mix.
  * SELECT: the sweep filter (SEL: off; SEQ: Big Knob, stepped high-pass).
- * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. PLAY: the sequencer underneath.
- * OCT-/OCT+: the kit's second bank or octave; both together: back to the groovebox. */
+ * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. PLAY: the engine's sequencer and MIDI clock.
+ * OCT-/OCT+: the kit's second bank or octave. */
 #include "dubify.h"
 #include "ui.h"
 #include <string.h>
@@ -74,7 +74,7 @@ static float val[V_COUNT], knobs[KITS][3];
 static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
 static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, held_sound;
 static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
-static uint8_t active, page, kit, bank, division, synced, big, big_step, phaser_on;
+static uint8_t page, kit, bank, division, synced, big, big_step, phaser_on;
 static uint8_t greeted;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
 static uint8_t sound_machine[27], sound_variant[27];
@@ -267,7 +267,7 @@ void dubify_init(void)
         for (int i = 0; i < 3; ++i) dub_knob(&dubify_dub, kit_machine[k], i, knobs[k][i]);
     bpm = 120.0f; division = 0; synced = 1; filter = 0.0f;
     page = kit = bank = big = big_step = phaser_on = 0;
-    active = 1; band_next = 0; beams = 0;
+    band_next = 0; beams = 0;
     prev_keys = prev_buttons = held_sound = 0;
     led_keys = led_buttons = 0xffffffffU;                /* everything is rewritten on the first pass */
     hold_latched = hold_down = 0;
@@ -290,15 +290,6 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     dub_t *d = &dubify_dub;
     const uint32_t both = (1U << B_OCT_DOWN) | (1U << B_OCT_UP);
 
-    if ((buttons & both) == both && (pressed & both)) {            /* desk <-> groovebox */
-        active = !active;
-        release_all(now);
-        prev_keys = keys; prev_buttons = buttons;
-        if (!active) { for (unsigned i = 0; i < 41; ++i) fm1_led_set(i, 0); return DUBIFY_LEFT; }
-        led_keys = led_buttons = 0xffffffffU; band_next = 0;
-        say("dubify", UI_WORD_NAME, now);
-    }
-    if (!active) { prev_keys = keys; prev_buttons = buttons; return 0; }
     if (!greeted) { greeted = 1; say("dubify", UI_WORD_NAME, now); }     /* the name, once, at power-on */
     result = DUBIFY_ACTIVE;
 

@@ -7,7 +7,7 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c
 
-all: core switch show
+all: core show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -15,10 +15,6 @@ $(OUT):
 core: | $(OUT)
 	$(CC) -O2 -std=gnu11 -Wall -Wextra -I$(ROOT)/app $(CORE) core_tests.c -lm -o $(OUT)/core_tests
 	$(OUT)/core_tests
-# the whole firmware app in the official simulator: desk <-> groovebox
-switch: | $(OUT)
-	$(CC) $(SIMFLAGS) $(APP) $(ROOT)/web/engine/Simulator.c switch.c -lm -o $(OUT)/switch
-	cd $(ROOT) && build/dubify/switch
 # the whole firmware app in the official simulator, played by a script: sound and pictures
 show: | $(OUT)
 	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
@@ -28,4 +24,4 @@ show: | $(OUT)
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all core switch show film
+.PHONY: all core show film

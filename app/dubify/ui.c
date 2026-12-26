@@ -158,14 +158,21 @@ static void wall(gfx_t *g)
 static void polar(gfx_t *g, const ui_state *s)
 {
     int hshift = s->frame >> 1;
+    /* rq: distance from the centre in quarter pixels, rounded. It is not looked up: it
+     * moves by at most four from one pixel to the next, so it is nudged until
+     * rq*(rq-1) < n <= rq*(rq+1), where n is the square of the true distance. */
+    int rq = 480;
     for (int y = g->y0; y < g->y1; ++y) {
         int dy = y - 120, qy = dy >= 0 ? dy : -1 - dy;
+        int ny = (2 * qy + 1) * (2 * qy + 1);
         uint16_t *row = g->px + (y - g->y0) * GFX_W;
         for (int x = 0; x < GFX_W; ++x) {
             int dx = x - 120, qx = dx >= 0 ? dx : -1 - dx;
-            int rq = polar_r[qy][qx];
+            int n = 4 * ((2 * qx + 1) * (2 * qx + 1) + ny);
+            while (n > rq * (rq + 1)) ++rq;
+            while (n <= rq * (rq - 1)) --rq;
             if (rq > 474) continue;
-            int a = polar_a[qy][qx];
+            int a = polar_a[qy >> 1][qx >> 1];
             a = dx >= 0 ? (dy >= 0 ? a : (256 - a) & 255) : (dy >= 0 ? 128 - a : 128 + a);
             int r2 = rq + ((wob[a] * rq) >> 10);
             if (rq > 300) r2 += (zig[a] * (rq - 300)) >> 7;

@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-only WITH GPL-3.0-linking-exception */
+/* dubify owns the panel.
+ *
+ * The official FM1 Open app fills the FM-1's flash to within a few hundred bytes, so a
+ * dub desk cannot sit next to the groovebox pages. This file takes the place of
+ * app/screen.c (kept in the tree, not built): the two entry points the engine calls,
+ * and the handful of functions other files expect from the panel. The sound engine,
+ * MIDI, projects, samples and the transfer protocol are the official ones, untouched. */
+#include "dubify.h"
+#if DUBIFY_OWNS_PANEL
+#include "../instrument.h"
+
+static uint16_t band[FM1_SCREEN_WIDTH * 16];        /* one strip of the screen, lent to the LCD */
+
+static void transport(unsigned status)               /* 0xfb continue, 0xfc stop: also sent as MIDI clock */
+{
+    const uint8_t message[3] = { (uint8_t)status, 0, 0 };
+    (void)groove_midi_local(message, 1);
+}
+void groove_screen_init(void)
+{
+    fm1_controls_init();
+    for (unsigned key = 0; key < 41; ++key) fm1_led_set(key, 0);
+    fm1_screen_init();
+    dubify_init();
+}
+void groove_screen_control(void)
+{
+    struct fm1_controls controls;
+    fm1_controls_read(&controls);
+    (void)groove_master_update(controls.knob);       /* the MASTER knob stays the output level */
+    struct groove_view view = {0};
+    groove_get_view(0, 0, &view);
+    unsigned desk = dubify_control(&controls, fm1_millis(), band, view.playing, view.tempo);
+    if (desk & DUBIFY_TOGGLE_PLAY) transport(view.playing ? 0xfc : 0xfb);
+}
+/* MIDI machine control from outside: stop and play, as before. */
+void groove_screen_mmc(unsigned command)
+{
+    if (command == 1 || command == 9) transport(0xfc);
+    else if (command == 2 || command == 3 || command == 6) transport(0xfb);
+}
+void groove_screen_tap(uint32_t now) { (void)groove_tempo_tap(now); }
+#ifdef FM1_HOST_TEST
+/* The browser simulator asks the groovebox pages about themselves. There are none. */
+struct web_target { int32_t x, y, w, h, action, index, owner, raw; char label[16], value[16]; };
+int groove_screen_preset(unsigned slot) { (void)slot; return -1; }
+unsigned groove_screen_preset_position(void) { return 0; }
+int groove_screen_open(unsigned target) { (void)target; return -1; }
+unsigned groove_screen_web_context(void) { return 0; }
+unsigned groove_screen_web_mask(void) { return 0; }
+const void *groove_screen_web_targets(void) { static const struct web_target none[32]; return none; }
+unsigned groove_screen_web_target_count(void) { return 0; }
+int groove_screen_web_adjust(unsigned context, unsigned action, unsigned index, unsigned owner, int delta)
+{ (void)context; (void)action; (void)index; (void)owner; (void)delta; return -1; }
+void groove_screen_web_fine(unsigned fine) { (void)fine; }
+const char *groove_screen_web_knobs(void) { static const char none[4][2][16]; return &none[0][0][0]; }
+unsigned groove_screen_web_first(void) { return 0; }
+int groove_screen_web_step(unsigned step, unsigned toggle) { (void)step; (void)toggle; return -1; }
+void groove_screen_snapshot(uint8_t state[8]) { for (unsigned i = 0; i < 8; ++i) state[i] = 0; state[7] = 24; }
+#endif
+#endif /* DUBIFY_OWNS_PANEL */
