@@ -45,11 +45,40 @@ dann SIREN, DROP, ZAP, MOTOR, BOOM, TONE.
 
 Regler 1 bis 4 folgen der Seite: HOME (Echo-Send, Echo-Zeit, Feedback, Feder-Send), FX (Echo), ENV (Feder
 und Phaser), LFO (Maschine), EDIT (Mischung). SELECT ist der Filter, SEL stellt ihn aus, SEQ schaltet den
-Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Kit, ARP den Phaser, PLAY startet den Sequencer.
+Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Studio, ARP den Phaser, PLAY startet den Sequencer.
 
 **GLO ist CLEAN:** ein Druck nimmt alle Effekte weg. Die Musik läuft trocken durch, Kills, Hold und Filter
 lassen los, Echo und Hall verstummen und laufen leer, die Taste leuchtet, oben steht CLEAN. Noch ein Druck,
 und das Pult ist wieder da, wie die Regler stehen. Die Maschinen (Sirene und Co.) spielen weiter, nur trocken.
+
+## Die sechzehn Studios
+
+ALGORITHM drehen. Jedes Studio ist eine Art zu mischen: eigenes Echo, eigener Federhall, eigene Sättigung und
+eigenes Bandrauschen, eigene Maschinen auf den Tasten und eigene Farben am Bildschirm. Ein Studio setzt den
+Charakter und lässt Sends, Pegel und den Phaser-Schalter in Ruhe. Es sind dubifys eigene Fassungen von Schulen
+des Dub, von den ersten Pulten in Kingston bis heute; Namen und Zeichnungen sind eigene.
+
+![Die sechzehn Studios](docs/dubify/studios.png)
+
+| Studio | Charakter |
+|---|---|
+| BIG KNOB | Hochpass in Stufen, Federhall-Schläge, Testtöne |
+| ARK | ausgeleiertes Bandecho, tiefer Phaser, alles dicht |
+| DOORBELL | Geräusche über den Rhythmus geworfen |
+| MIDNIGHT | karg und dunkel |
+| FAR EAST | die Melodika, in Moll |
+| MILITANT | knackig, kurze Echos, Drum-Synth |
+| LAB | sauber und weit, Echo-Explosionen, Strahlen |
+| DIGITAL | 1985: trocken, hell, computerisiert |
+| BRONX | trüb, rauschend, tief |
+| WARRIOR | das Soundsystem: Sirene, langes Echo, heißer Vorverstärker |
+| LOVERS | poliert und süß |
+| CRAZY | helle Triolen-Echos, Phasing, Effekte bis zum Anschlag |
+| NOISE | hart: Verzerrung, kurzer lauter Raum |
+| DEEP | Ambient: Echos lösen sich in einem sehr langen Raum auf |
+| BERLIN | Dub Techno: dunkle Echos, ein Bett aus Rauschen |
+| HALFSTEP | Subbass, Raum, dunkler Hall |
+
 
 ## Aufspielen
 

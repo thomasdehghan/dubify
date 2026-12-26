@@ -44,6 +44,8 @@ enum dub_param {
     DUB_P_REV_LEVEL,
     DUB_P_MASTER,
     DUB_P_PHASER,       /* 0 off .. 1 deep: a four-stage phaser on the deck */
+    DUB_P_DRIVE,        /* 0 clean .. 1 hard: the desk and the tape pushed, at even loudness */
+    DUB_P_HISS,         /* 0..1: tape noise in the echo and the spring */
     DUB_P_COUNT
 };
 
@@ -98,6 +100,7 @@ typedef struct dub {
     dub_ramp g_deck, g_low, g_mid, g_high, g_dsend, g_drev;
     dub_ramp g_mach, g_msend, g_mrev, g_echo, g_rev, g_master, g_e2r, g_phaser;
     float ph_z[2][4], ph_fb[2], ph_a[2], ph_lfo;
+    float drv;                      /* drive, smoothed */
     /* deck */
     dub_bq lp1, hp1, lp2, hp2, ap2;
     dub_bqs s_lp1[2][2], s_hp1[2][2], s_lp2[2][2], s_hp2[2][2], s_ap2[2];

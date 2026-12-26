@@ -636,6 +636,12 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
     const float g0 = exp2_fast(-9.966f * 0.040f / rt), g1 = -exp2_fast(-9.966f * 0.048f / rt);
     const float damp = one_pole(3000.0f * exp2_fast(p[DUB_P_REV_TONE]), DUB_FX_SR);
     const float r_out = one_pole(2500.0f * exp2_fast(1.1f * p[DUB_P_REV_TONE]), DUB_FX_SR);
+    /* drive: the deck pushed into the curve, turned back down so that music at an everyday
+     * level (a third of full scale) comes out as loud as it went in */
+    d->drv += (p[DUB_P_DRIVE] - d->drv) * 0.2f;
+    const int driving = d->drv > 0.002f;
+    const float drive_in = 1.0f + 3.0f * d->drv, drive_out = 0.35f / sat(0.35f * drive_in);
+    const float hiss = p[DUB_P_HISS] * 0.012f;
 
     for (int i = 0; i < frames; i += 2) {
         float dl[2], dr[2];
@@ -675,7 +681,9 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
                     d->ph_fb[c] = in;
                     y += (in - y) * 0.5f * gp;
                 }
-                x[c] = y * gd;
+                y *= gd;
+                if (driving) y = sat(y * drive_in) * drive_out;
+                x[c] = y;
             }
             float m = 0.0f;
             for (unsigned v = 0; v < DUB_VOICES; ++v)
@@ -692,12 +700,12 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
             dr[j] = x[1] + m;
         }
         /* echo and spring, once per pair */
-        float e = echo_step(d, decimate(d->eb, d->bpos), e_lp, e_makeup);
+        float n = noise(d);
+        float e = echo_step(d, decimate(d->eb, d->bpos) + n * hiss, e_lp, e_makeup);
         float e2r = d->g_e2r.cur;
         d->crash *= 0.99819f;                              /* 25 ms */
-        float n = noise(d);
         d->crash_lp += 0.1f * (n - d->crash_lp);
-        float rin = decimate(d->rb, d->bpos) + e * e2r
+        float rin = decimate(d->rb, d->bpos) + e * e2r + n * hiss * 0.5f
                   + (d->crash_lp * 3.0f + n * 0.4f) * d->crash * d->crash_gain;
         d->r_hp += 0.0209f * (rin - d->r_hp);              /* 150 Hz: springs carry no sub */
         rin = (rin - d->r_hp) * 0.5f;

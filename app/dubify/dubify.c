@@ -11,7 +11,7 @@
  *   SIREN, DROP, ZAP, MOTOR, BOOM, TONE (always there, whatever the kit)
  * Knobs 1-4 follow the page: HOME perform, FX echo, ENV spring, LFO machine, EDIT mix.
  * SELECT: the sweep filter (SEL: off; SEQ: Big Knob, stepped high-pass).
- * PRESETS: tempo. ALGORITHM: kit. ARP: phaser. GLO: CLEAN, every effect off, again brings them back.
+ * PRESETS: tempo. ALGORITHM: the studio, sixteen of them (sound, machines and look). ARP: phaser. GLO: CLEAN, every effect off, again brings them back.
  * PLAY: the engine's sequencer and MIDI clock.
  * OCT-/OCT+: the kit's second bank or octave. */
 #include "dubify.h"
@@ -25,12 +25,11 @@ enum { B_OCT_DOWN, B_OCT_UP, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B
 enum { E_SELECT = 0, E_ALGORITHM = 1, E_KNOB1 = 2, E_PRESETS = 6 };
 enum { KIT_SIREN, KIT_DROP, KIT_ZAP, KIT_BANK, KIT_MOTOR, KIT_REED, KITS };
 enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
-       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_NONE, V_COUNT };
+       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_NONE, V_COUNT };
 enum { HIST = 1024, PAGES = 5 };
 
 static const uint8_t white[16] = { 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26 };
 static const uint8_t black[11] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25 };
-static const char *const kit_name[KITS] = { "SIREN", "DROP", "ZAP", "BANK", "MOTOR", "REED" };
 static const uint8_t kit_machine[KITS] = { DUB_M_SIREN, DUB_M_DROP, DUB_M_ZAP, DUB_M_BANK, DUB_M_MOTOR, DUB_M_TONE };
 static const struct { uint8_t machine, variant; } kit_key[KITS - 1][8] = {
     { { DUB_M_SIREN, 0 }, { DUB_M_SIREN, 1 }, { DUB_M_SIREN, 2 }, { DUB_M_SIREN, 3 },
@@ -51,19 +50,48 @@ static const char *const hit_word[DUB_M_COUNT] = { "WHEEOO!", "DOOOM!", "PEW!", 
 static const char *const v_name[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "WOW", "ECHO LEVEL", "ECHO TO SPRING",
     "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
-    "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "" };
+    "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "DRIVE", "HISS", "" };
 static const char *const v_short[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOW", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", 0 };
+    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "DRIVE", "HISS", 0 };
 static const uint8_t page_value[PAGES][4] = {
     { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
     { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
     { V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER },     /* ENV: spring */
     { V_PITCH, V_RATE, V_DEPTH, V_MLEVEL },        /* LFO: machine */
-    { V_MSEND, V_MREV, V_DLEVEL, V_NONE },         /* EDIT: mix */
+    { V_MSEND, V_MREV, V_DLEVEL, V_DRIVE },        /* EDIT: mix */
 };
 static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
 static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MACHINE", "MIX" };
+/* The sixteen studios. Each is a way of mixing: how the echo sounds and how long it runs,
+ * what the spring does, how hard the desk is pushed, how much the tape hisses, which
+ * machines are on the keys, and how the screen is painted (ui.c, same order). They are
+ * dubify's own takes on schools of dub, from the first desks in Kingston to the present;
+ * the names are dubify's. Values in percent of the knob. */
+enum { STUDIOS = UI_SKINS, STUDIO_HOME = 1 };
+static const struct studio {
+    const char *name;
+    uint8_t kit, division, big;
+    uint8_t set[10];        /* feedback, echo tone, wow, echo to spring, spring decay, tone, level, phaser, drive, hiss */
+} studios[STUDIOS] = {
+    /* name       machines   time big   fb tone wow >spr dec  tone lvl  phas drv hiss */
+    { "BIG KNOB", KIT_MOTOR, 0, 1,     { 50, 40, 30, 25,  65, 55, 80,   50, 15, 15 } },  /* stepped high-pass, spring crashes, test tones */
+    { "ARK",      KIT_SIREN, 0, 0,     { 52, 35, 55, 35,  55, 40, 65,   85, 35, 45 } },  /* a worn tape echo, a deep phaser, everything thick */
+    { "DOORBELL", KIT_BANK,  1, 0,     { 40, 50, 20, 15,  45, 55, 60,   50, 10, 10 } },  /* sound effects thrown over the rhythm */
+    { "MIDNIGHT", KIT_DROP,  2, 0,     { 45, 25, 35, 30,  70, 25, 60,   40, 25, 30 } },  /* sparse and dark */
+    { "FAR EAST", KIT_REED,  0, 0,     { 50, 45, 30, 20,  60, 50, 70,   50, 10, 15 } },  /* the reed, in a minor key */
+    { "MILITANT", KIT_ZAP,   3, 0,     { 40, 70, 10, 10,  35, 75, 60,   40, 15,  5 } },  /* crisp, short echoes, drum synth */
+    { "LAB",      KIT_ZAP,   0, 0,     { 60, 60, 10, 40,  75, 60, 75,   50,  5,  5 } },  /* clean and wide open, echo explosions, rays */
+    { "DIGITAL",  KIT_BANK,  3, 0,     { 35, 90,  0,  5,  25, 80, 40,   30,  0,  0 } },  /* 1985: dry, bright, computerised */
+    { "BRONX",    KIT_DROP,  1, 0,     { 50, 20, 60, 30,  60, 20, 65,   50, 45, 60 } },  /* murky, hissing, deep */
+    { "WARRIOR",  KIT_SIREN, 0, 0,     { 62, 55, 15, 20,  50, 50, 55,   50, 30, 10 } },  /* the sound system: siren, long echo, a hot preamp */
+    { "LOVERS",   KIT_REED,  1, 0,     { 35, 65, 10, 15,  55, 65, 60,   30,  0,  0 } },  /* polished and sweet */
+    { "CRAZY",    KIT_ZAP,   4, 0,     { 58, 85,  5, 25,  45, 90, 55,   80, 10,  0 } },  /* bright triplet echoes, phasing, effects to the limit */
+    { "NOISE",    KIT_MOTOR, 3, 0,     { 50, 80,  0, 20,  20, 85, 80,   60, 80, 10 } },  /* hard: distortion, a short loud room */
+    { "DEEP",     KIT_DROP,  2, 0,     { 55, 35, 20, 60,  95, 35, 85,   40,  5, 10 } },  /* ambient: echoes dissolving in a very long room */
+    { "BERLIN",   KIT_MOTOR, 0, 0,     { 60, 30, 25, 50,  80, 30, 70,   40, 20, 85 } },  /* dub techno: dark echoes, a bed of hiss */
+    { "HALFSTEP", KIT_DROP,  2, 0,     { 45, 50,  5, 20,  60, 40, 60,   40, 35,  5 } },  /* sub weight, space, a dark room */
+};
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
 static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "1/4 T" };
 /* Big Knob: fixed high-pass steps (off, 70 Hz .. 5 kHz), as on the old consoles */
@@ -77,7 +105,7 @@ static float bpm, filter, lvl[3], spring, echo_env, rate_hz;
 static uint32_t prev_keys, prev_buttons, led_keys, led_buttons, held_sound;
 static uint32_t kill_since[3], hold_since, tap_at, frame_at, word_until, knob_until, page_until, bt_at, last_call;
 static uint8_t page, kit, bank, division, synced, big, big_step, phaser_on;
-static uint8_t greeted, clean;
+static uint8_t greeted, clean, studio;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
 static uint8_t sound_machine[27], sound_variant[27];
 
@@ -133,6 +161,8 @@ static void apply(unsigned v)
     case V_MSEND: dub_set(d, DUB_P_MACH_ECHO, clean ? 0.0f : val[v]); break;
     case V_MREV: dub_set(d, DUB_P_MACH_REV, clean ? 0.0f : val[v]); break;
     case V_DLEVEL: dub_set(d, DUB_P_DECK_LEVEL, val[v]); break;
+    case V_DRIVE: dub_set(d, DUB_P_DRIVE, clean ? 0.0f : val[v]); break;
+    case V_HISS: dub_set(d, DUB_P_HISS, val[v]); break;
     default: break;
     }
 }
@@ -154,7 +184,6 @@ static void choose_kit(unsigned k)
 {
     kit = (uint8_t)k; bank = 0;
     for (int i = 0; i < 3; ++i) val[V_PITCH + i] = knobs[kit][i];
-    ui.machine = kit_name[kit];
 }
 static void apply_filter(void)
 {
@@ -179,12 +208,25 @@ static void apply_kills(uint32_t keys)
         dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : 1.0f);
     }
 }
+/* ALGORITHM: the studio. It sets the character and leaves the performance alone: the
+ * sends, the levels and the phaser switch stay as they are. */
+static void choose_studio(unsigned i)
+{
+    static const uint8_t set[10] = { V_FEEDBACK, V_TONE, V_WOW, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER, V_DRIVE, V_HISS };
+    const struct studio *t = &studios[i];
+    studio = (uint8_t)i; ui.skin = (uint8_t)i;
+    for (unsigned k = 0; k < sizeof set; ++k) { val[set[k]] = (float)t->set[k] * 0.01f; apply(set[k]); }
+    division = t->division; synced = 1; sync_time(); apply(V_TIME);
+    big = t->big; big_step = 0; apply_filter();
+    choose_kit(t->kit);
+    ui.machine = t->name;
+}
 /* GLO: CLEAN. One switch takes every effect away: the music passes dry, kills, hold and
- * filter let go, echo and spring fall silent and run empty. Again: the desk is back as
+ * filter let go, echo and spring fall silent and run empty, the drive is off. Again: the desk is back as
  * the knobs were left. */
 static void set_clean(int on, uint32_t now)
 {
-    static const uint8_t shut[] = { V_DSEND, V_FEEDBACK, V_DREV, V_ELEVEL, V_RDECAY, V_RLEVEL, V_PHASER, V_MSEND, V_MREV };
+    static const uint8_t shut[] = { V_DSEND, V_FEEDBACK, V_DREV, V_ELEVEL, V_RDECAY, V_RLEVEL, V_PHASER, V_MSEND, V_MREV, V_DRIVE };
     dub_t *d = &dubify_dub;
     clean = (uint8_t)(on != 0);
     if (clean) {
@@ -297,7 +339,7 @@ void dubify_init(void)
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = 0;
     sync_time();
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
-    choose_kit(KIT_SIREN);
+    choose_studio(STUDIO_HOME);
     ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
     (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
     dubify_ready = 1;
@@ -364,8 +406,8 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     }
     if (c->encoders[E_ALGORITHM]) {
         release_all(now);
-        choose_kit((unsigned)((int)kit + KITS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % KITS);
-        say(kit_name[kit], UI_WORD_ECHO, now);
+        choose_studio((unsigned)((int)studio + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
+        say(studios[studio].name, UI_WORD_HIT, now);
     }
     if (playing && tempo >= 40 && tempo <= 200 && (float)tempo != bpm && synced) {   /* follow the sequencer */
         bpm = (float)tempo; sync_time(); apply(V_TIME);

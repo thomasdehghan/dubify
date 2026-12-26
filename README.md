@@ -34,6 +34,34 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
   highs (green). A kill blacks its ring out. The filter closes like an iris. The echo leaves the middle
   as rings, one repeat each, so you see when the tail has gone.
 
+## The sixteen studios
+
+Turn ALGORITHM. Each studio is a way of mixing: its own echo, spring, drive and tape hiss, its own machines on
+the keys and its own paint on the screen. A studio sets the character and leaves your sends, levels and the
+phaser switch alone. They are dubify's own takes on schools of dub, from the first desks in Kingston to today;
+the names and drawings are dubify's own.
+
+![The sixteen studios](docs/dubify/studios.png)
+
+| Studio | Character |
+|---|---|
+| BIG KNOB | stepped high-pass, spring crashes, test tones |
+| ARK | a worn tape echo, a deep phaser, everything thick |
+| DOORBELL | sound effects thrown over the rhythm |
+| MIDNIGHT | sparse and dark |
+| FAR EAST | the reed, in a minor key |
+| MILITANT | crisp, short echoes, drum synth |
+| LAB | clean and wide open, echo explosions, rays |
+| DIGITAL | 1985: dry, bright, computerised |
+| BRONX | murky, hissing, deep |
+| WARRIOR | the sound system: siren, long echo, a hot preamp |
+| LOVERS | polished and sweet |
+| CRAZY | bright triplet echoes, phasing, effects to the limit |
+| NOISE | hard: distortion, a short loud room |
+| DEEP | ambient: echoes dissolving in a very long room |
+| BERLIN | dub techno: dark echoes, a bed of hiss |
+| HALFSTEP | sub weight, space, a dark room |
+
 ## The panel
 
 ![the panel](docs/dubify/cheatsheet.png)

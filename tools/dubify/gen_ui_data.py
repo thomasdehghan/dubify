@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bakes the screen fonts and a sine table into app/dubify/ui_data.h (4-bit glyphs)."""
+"""Bakes the screen fonts and a sine table into app/dubify/ui_data.h (2-bit glyphs: four levels, half the flash of sixteen)."""
 import math, sys
 from PIL import ImageFont
 
@@ -31,9 +31,9 @@ for name, path, size, first, last, only in FONTS:
             glyphs.append((0, 0, 0, 0, adv, len(data))); continue
         off = len(data)
         for y in range(h):
-            row = [mask.getpixel((x, y)) >> 4 for x in range(w)]
-            if len(row) & 1: row.append(0)
-            for i in range(0, len(row), 2): data.append(row[i] << 4 | row[i + 1])
+            row = [(mask.getpixel((x, y)) + 42) // 85 for x in range(w)]       # four levels: 2 bits a pixel
+            while len(row) & 3: row.append(0)
+            for i in range(0, len(row), 4): data.append(row[i] << 6 | row[i + 1] << 4 | row[i + 2] << 2 | row[i + 3])
         glyphs.append((w, h, box[0], box[1], adv, off))
     asc, desc = font.getmetrics()
     out.append("static const uint8_t ui_%s_bits[%d] = {" % (name, len(data)))

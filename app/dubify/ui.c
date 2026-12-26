@@ -5,15 +5,44 @@
 #include "ui_polar.h"
 
 #define INK     RGB(12, 9, 9)
-#define PAPER   RGB(246, 232, 196)
-#define RED     RGB(222, 44, 30)
-#define GOLD    RGB(250, 186, 0)
-#define GREEN   RGB(28, 156, 74)
-#define WALL    RGB(24, 19, 17)
-#define RED_D   RGB(98, 22, 16)
-#define GOLD_D  RGB(112, 82, 6)
-#define GREEN_D RGB(14, 68, 34)
-#define SPLAT   RGB(96, 84, 64)
+#define K_RED   RGB(222, 44, 30)        /* the meters keep their colours in every studio */
+#define K_GOLD  RGB(250, 186, 0)
+#define K_GREEN RGB(28, 156, 74)
+
+/* A studio's look: one drawing, sixteen ways to paint it. Three zones from the middle
+ * out (cap, cone, surround), the wall, the light colour (paper, numbers, echo stripes),
+ * the label colour, the hot colour (titles on paper), and a style byte. */
+enum { M_SPEAKER, M_DIAL, M_RECORD, M_SUN, M_SCOPE, M_REEL };      /* style bits 0..2: the motif */
+#define RIDGES(n) ((n) << 3)                                         /* bits 3..4: 0: three, 1: none, 2: six, 3: eleven */
+#define BARE 32                                                      /* bit 5: no paint and no marks on the wall */
+typedef struct { uint8_t zone[3][3], wall[3], light[3], label[3], hot[3], style; } ui_skin;
+static const ui_skin skins[UI_SKINS] = {
+    /* cap              cone             surround          wall          light            label            hot             style */
+    { { { 236, 216, 168 }, { 124, 74, 40 }, { 232, 124, 30 } }, { 28, 19, 14 }, { 244, 228, 190 }, { 250, 170, 40 }, { 200, 60, 20 }, M_DIAL | RIDGES(1) },
+    { { { 226, 44, 30 }, { 252, 188, 0 }, { 30, 160, 76 } }, { 24, 19, 17 }, { 246, 232, 196 }, { 250, 186, 0 }, { 222, 44, 30 }, M_SPEAKER },
+    { { { 250, 236, 200 }, { 226, 110, 30 }, { 122, 66, 34 } }, { 30, 20, 14 }, { 250, 236, 200 }, { 255, 150, 40 }, { 190, 70, 20 }, M_RECORD | RIDGES(3) },
+    { { { 226, 226, 240 }, { 70, 48, 140 }, { 40, 28, 84 } }, { 12, 10, 24 }, { 226, 226, 240 }, { 170, 150, 255 }, { 110, 60, 200 }, M_SPEAKER | RIDGES(1) | BARE },
+    { { { 232, 50, 30 }, { 248, 146, 24 }, { 34, 70, 160 } }, { 12, 16, 36 }, { 252, 236, 200 }, { 250, 170, 40 }, { 220, 50, 30 }, M_SUN | RIDGES(1) },
+    { { { 214, 44, 34 }, { 122, 136, 54 }, { 196, 176, 104 } }, { 22, 24, 14 }, { 236, 226, 186 }, { 200, 190, 90 }, { 200, 44, 34 }, M_SPEAKER },
+    { { { 236, 50, 150 }, { 34, 196, 226 }, { 250, 222, 40 } }, { 12, 12, 40 }, { 240, 244, 255 }, { 250, 222, 40 }, { 226, 40, 140 }, M_SCOPE | RIDGES(2) | BARE },
+    { { { 60, 84, 50 }, { 160, 190, 96 }, { 120, 132, 116 } }, { 18, 24, 18 }, { 206, 224, 164 }, { 160, 200, 96 }, { 50, 90, 40 }, M_SCOPE | RIDGES(2) | BARE },
+    { { { 224, 190, 150 }, { 156, 62, 40 }, { 124, 118, 112 } }, { 24, 20, 20 }, { 232, 220, 200 }, { 220, 150, 110 }, { 170, 56, 36 }, M_RECORD | RIDGES(3) },
+    { { { 252, 196, 0 }, { 214, 36, 28 }, { 28, 150, 70 } }, { 8, 8, 8 }, { 250, 240, 210 }, { 252, 196, 0 }, { 214, 36, 28 }, M_SUN | RIDGES(1) | BARE },
+    { { { 255, 236, 220 }, { 242, 124, 164 }, { 156, 34, 76 } }, { 30, 14, 22 }, { 255, 236, 226 }, { 255, 150, 180 }, { 200, 40, 90 }, M_SPEAKER | RIDGES(2) | BARE },
+    { { { 244, 244, 40 }, { 146, 54, 206 }, { 30, 204, 172 } }, { 20, 10, 34 }, { 250, 250, 220 }, { 240, 240, 60 }, { 150, 50, 210 }, M_SUN | RIDGES(1) | BARE },
+    { { { 224, 30, 30 }, { 236, 236, 236 }, { 96, 96, 96 } }, { 10, 10, 10 }, { 240, 240, 240 }, { 240, 240, 240 }, { 214, 24, 24 }, M_SPEAKER | RIDGES(1) | BARE },
+    { { { 190, 240, 236 }, { 22, 116, 136 }, { 18, 44, 96 } }, { 8, 14, 26 }, { 214, 244, 240 }, { 90, 210, 220 }, { 20, 110, 150 }, M_RECORD | RIDGES(2) | BARE },
+    { { { 206, 206, 206 }, { 112, 114, 118 }, { 62, 64, 68 } }, { 18, 18, 20 }, { 226, 226, 222 }, { 180, 182, 186 }, { 90, 92, 96 }, M_REEL | RIDGES(1) | BARE },
+    { { { 166, 64, 226 }, { 34, 34, 46 }, { 44, 96, 236 } }, { 8, 8, 14 }, { 230, 226, 250 }, { 150, 130, 255 }, { 120, 50, 210 }, M_SPEAKER | BARE },
+};
+static const ui_skin *sk = &skins[1];
+static uint16_t c_wall, c_light, c_label, c_hot, c_splat, c_dark[4];
+#define WALL    c_wall
+#define PAPER   c_light
+#define GOLD    c_label
+#define RED     c_hot
+#define SPLAT   c_splat
+#define C3(p)   RGB((p)[0], (p)[1], (p)[2])
 
 enum { PN = 480, CAP = 120, MID_OUT = 320, HIGH_OUT = 404, RIM_IN = 414, RIM_OUT = 440, INKW = 10 };
 
@@ -46,8 +75,14 @@ static inline uint16_t mix565(uint16_t a, uint16_t b, int t)      /* t: 0..32 */
 
 void ui_prepare(const ui_state *s)
 {
-    static const uint8_t bright[3][3] = { { 226, 44, 30 }, { 252, 188, 0 }, { 30, 160, 76 } };
     static uint8_t cr[PN], cg[PN], cb[PN], ca[PN];
+    sk = &skins[s->skin < UI_SKINS ? s->skin : 1];
+    const uint8_t (*bright)[3] = sk->zone, *L = sk->light;
+    int motif = sk->style & 7, ridges = "\3\0\6\13"[(sk->style >> 3) & 3];
+    c_wall = C3(sk->wall); c_light = C3(L); c_label = C3(sk->label); c_hot = C3(sk->hot);
+    c_splat = mix565(c_wall, c_light, 11);
+    for (int z = 0; z < 3; ++z) c_dark[z] = mix565(RGB(0, 0, 0), C3(bright[z]), 14);
+    c_dark[3] = mix565(c_wall, c_light, 4);
     int boil = s->feedback > 182 ? s->feedback - 182 : 0;                  /* 0..73 */
     int pump = s->kill[0] ? 0 : s->level[0] * 36 / 255;                     /* the cap moves with the bass */
     int mid_out = MID_OUT + pump / 3;
@@ -59,19 +94,19 @@ void ui_prepare(const ui_state *s)
         hatch_col[z] = RGB(bright[z][0] * 2 / 5, bright[z][1] * 2 / 5, bright[z][2] * 2 / 5);
 
     for (int r = 0; r < PN; ++r) {
-        int zone = -1, R = 12, G = 9, B = 9, A = 8, shade = 256;
+        int zone = -1, R = 12, G = 9, B = 9, A = 8, shade = motif == M_SCOPE ? 84 : 256;     /* a scope is dark, its rings glow */
         hatch[r] = 0;
         if (r < cap_q) zone = 0;
         else if (r < cap_q + INKW) zone = -1;
         else if (r < mid_out) {
             int span = mid_out - cap_q - INKW;
             zone = 1;
-            for (int k = 1; k < 4; ++k) {                                   /* the cone's ridges */
-                int d = r - (cap_q + INKW + span * k / 4);
-                if (d > -4 && d < 4) shade = 176;
+            for (int k = 1; k <= ridges; ++k) {                             /* the cone's ridges, a record's grooves */
+                int d = r - (cap_q + INKW + span * k / (ridges + 1)), wd = ridges > 4 ? 2 : 4;
+                if (d > -wd && d < wd) shade = motif == M_SCOPE ? 300 : 176;
             }
         } else if (r < mid_out + INKW) zone = -1;
-        else if (r < HIGH_OUT) { zone = 2; if (r > 366 && r < 376) shade = 330; }
+        else if (r < HIGH_OUT) { zone = 2; if (r > 366 && r < 376) shade = motif == M_SCOPE ? 300 : 330; }
         else if (r < RIM_IN) zone = -1;
         else if (r < RIM_OUT) { R = 58; G = 48; B = 42; if (r > 424 && r < 430) { R = 92; G = 78; B = 66; } }
         else A = 0;
@@ -90,7 +125,7 @@ void ui_prepare(const ui_state *s)
         if (A && (r >= lp_q || r < hp_q)) {
             int edge = r >= lp_q ? r - lp_q : hp_q - 1 - r;
             hatch[r] = 0;
-            if (edge < 7) { R = 246; G = 232; B = 196; } else { R = 9; G = 7; B = 7; }
+            if (edge < 7) { R = L[0]; G = L[1]; B = L[2]; } else { R = 9; G = 7; B = 7; }
         }
         /* The echo: its level a moment ago shows this far out, as stripes that travel
          * outward one repeat every 28 pixels. The louder, the broader the stripe; the
@@ -106,7 +141,7 @@ void ui_prepare(const ui_state *s)
                     int on = (12 + (e > 200 ? 200 : e) * 32 / 200) * period / 64, pos = (int)(at & (unsigned)(period - 1));
                     if (on < 3) on = 3;
                     if (pos < on) {
-                        int rr = 246, rg = 232, rb = 196;                               /* paper white */
+                        int rr = L[0], rg = L[1], rb = L[2];                            /* the light colour */
                         if (boil) { if ((at >> s->stripe_shift) & 1U) { rr = 255; rg = 92; rb = 30; } else { rr = 252; rg = 204; rb = 24; } }
                         if (pos < edge || pos >= on - edge) { rr = 12; rg = 9; rb = 9; } /* inked edges */
                         R = rr; G = rg; B = rb;
@@ -144,10 +179,11 @@ void ui_prepare(const ui_state *s)
 static void wall(gfx_t *g)
 {
     gfx_rect(g, 0, 0, GFX_W, GFX_H_PX, WALL);
-    gfx_stroke(g, -14, 44, 52, -12, 13, 5, 1, RED_D);          /* old paint in the corners */
-    gfx_stroke(g, 190, 252, 252, 190, 13, 5, 2, GREEN_D);
-    gfx_stroke(g, -14, 198, 46, 252, 12, 5, 3, GOLD_D);
-    gfx_stroke(g, 196, -12, 252, 40, 11, 4, 4, RGB(52, 40, 34));
+    if (sk->style & BARE) return;
+    gfx_stroke(g, -14, 44, 52, -12, 13, 5, 1, c_dark[0]);      /* old paint in the corners */
+    gfx_stroke(g, 190, 252, 252, 190, 13, 5, 2, c_dark[2]);
+    gfx_stroke(g, -14, 198, 46, 252, 12, 5, 3, c_dark[1]);
+    gfx_stroke(g, 196, -12, 252, 40, 11, 4, 4, c_dark[3]);
     static const uint8_t mark[6][2] = { { 44, 6 }, { 10, 40 }, { 196, 8 }, { 232, 44 }, { 8, 190 }, { 230, 196 } };
     for (int i = 0; i < 6; ++i) {                              /* marks scrawled on the wall */
         int x = mark[i][0], y = mark[i][1];
@@ -157,7 +193,7 @@ static void wall(gfx_t *g)
 }
 static void polar(gfx_t *g, const ui_state *s)
 {
-    int hshift = s->frame >> 1;
+    int hshift = s->frame >> 1, motif = sk->style & 7;
     /* rq: distance from the centre in quarter pixels, rounded. It is not looked up: it
      * moves by at most four from one pixel to the next, so it is nudged until
      * rq*(rq-1) < n <= rq*(rq+1), where n is the square of the true distance. */
@@ -195,6 +231,24 @@ static void polar(gfx_t *g, const ui_state *s)
                 int tx = dx - 10, ty = dy - 10;
                 if (tx * tx + ty * ty > 103 * 103) c = mix565(c, PAPER, 6);
             }
+            if (motif == M_DIAL) {                                  /* a pointer that follows the filter, marks round it */
+                int d = (a - 192 - s->filter * 3 / 4) & 255;
+                if (d > 128) d = 256 - d;
+                if (d < 5 && r2 > 20 && r2 < cap_q - 8) c = r2 < hp_q ? c_light : INK;
+                if (r2 > HIGH_OUT - 34 && r2 < HIGH_OUT && r2 < lp_q && (a & 15) < 2) c = c_light;
+            } else if (motif && r2 < lp_q && r2 >= hp_q) {          /* what the studio adds to the drawing */
+                int in_cone = r2 > cap_q + INKW && r2 < mid_q, in_ring = r2 > mid_q + INKW && r2 < HIGH_OUT;
+                if (motif == M_REEL) {                              /* a tape reel: three windows, turning */
+                    if (r2 > cap_q + INKW + 14 && r2 < mid_q - 14 && (((a + (int)s->frame * 2) * 3) & 255) < 104) c = c_wall;
+                } else if (motif == M_SUN) {                        /* rays */
+                    if ((in_cone || in_ring) && (a & 8)) c = mix565(c, INK, 8);
+                } else if (motif == M_RECORD) {                     /* the light on a record */
+                    if (in_cone && ((a - 218) & 127) < 7) c = mix565(c, c_light, 9);
+                } else {                                            /* M_SCOPE: the sweep, and what it leaves behind */
+                    int d = ((int)s->frame * 3 - a) & 255;
+                    if ((in_cone || in_ring) && d < 48) c = mix565(c, c_light, d < 3 ? 26 : (48 - d) / 3);
+                }
+            }
             if (s->beam && r2 > cap_q + INKW && r2 < HIGH_OUT && r2 < lp_q) {
                 int d = (a - s->beam_angle) & 255;
                 if (d > 128) d = 256 - d;
@@ -229,7 +283,7 @@ static void furniture(gfx_t *g, const ui_state *s)
         if (k != 12 && k != 0 && k != 4 && k != 20 && k != 24) gfx_text(g, &ui_num, 6 + k % 5 - 2, 0 + k / 5 - 2, text, INK, 0);
     gfx_text(g, &ui_num, 6, 0, text, GOLD, 0);
     gfx_comic(g, &ui_mid, 5, 33, "BPM", 0, GOLD, GFX_NONE, INK, 0);
-    gfx_blob(g, 220, 20, 18, 18, 1, 21, s->bt ? GREEN : WALL, PAPER, 0);
+    gfx_blob(g, 220, 20, 18, 18, 1, 21, s->bt ? GOLD : WALL, PAPER, 0);
     gfx_comic(g, &ui_mid, 220, 8, "BT", 1, s->bt ? INK : SPLAT, GFX_NONE, GFX_NONE, 0);
     number(text, s->echo_ms);
     gfx_comic(g, &ui_mid, 4, 181, "MS", 0, GOLD, GFX_NONE, INK, 0);
@@ -297,15 +351,15 @@ static void knob(gfx_t *g, const ui_state *s)
     gfx_rect(g, x, y, w, h, RGB(214, 196, 158));
     if (s->knob_kind == UI_KNOB_FEEDBACK) {
         int unity = 182 * w / 255;
-        gfx_rect(g, x, y, v < unity / 2 ? v : unity / 2, h, GREEN);
-        if (v > unity / 2) gfx_rect(g, x + unity / 2, y, (v < unity ? v : unity) - unity / 2, h, GOLD);
-        if (v > unity) gfx_rect(g, x + unity, y, v - unity, h, RED);
+        gfx_rect(g, x, y, v < unity / 2 ? v : unity / 2, h, K_GREEN);
+        if (v > unity / 2) gfx_rect(g, x + unity / 2, y, (v < unity ? v : unity) - unity / 2, h, K_GOLD);
+        if (v > unity) gfx_rect(g, x + unity, y, v - unity, h, K_RED);
         gfx_rect(g, x + unity - 1, y - 6, 3, h + 12, INK);
     } else if (s->knob_kind == UI_KNOB_FILTER) {
         int mid = x + w / 2;
-        if (v < w / 2) gfx_rect(g, x + v, y, mid - x - v, h, RED); else gfx_rect(g, mid, y, x + v - mid, h, GREEN);
+        if (v < w / 2) gfx_rect(g, x + v, y, mid - x - v, h, K_RED); else gfx_rect(g, mid, y, x + v - mid, h, K_GREEN);
         gfx_rect(g, mid - 1, y - 6, 3, h + 12, INK);
-    } else gfx_rect(g, x, y, v, h, GOLD);
+    } else gfx_rect(g, x, y, v, h, K_GOLD);
     gfx_rect(g, x + v - 3, y - 5, 6, h + 10, INK);               /* the pointer */
     if (s->knob_kind != UI_KNOB_FILTER) {                        /* and the value as a number, 0 to 100 */
         number(text, (s->knob_value * 100U + 127U) / 255U);

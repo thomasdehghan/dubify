@@ -170,19 +170,19 @@ int gfx_text(gfx_t *g, const gfx_font *f, int x, int y, const char *s, uint16_t 
         const gfx_glyph *gl = &f->glyph[ch - f->first];
         int gy = y + gl->y + (jitter ? (gfx_wobble(jitter, n * 256) + 128) >> 8 : 0);
         if (gl->w && gy < g->y1 && gy + gl->h > g->y0) {
-            int stride = (gl->w + 1) >> 1;
+            int stride = (gl->w + 3) >> 2;                      /* two bits a pixel */
             for (int row = 0; row < gl->h; ++row) {
                 int yy = gy + row;
                 if (yy < g->y0 || yy >= g->y1) continue;
                 const uint8_t *bits = f->bits + gl->off + row * stride;
                 uint16_t *p = g->px + (yy - g->y0) * GFX_W;
                 for (int col = 0; col < gl->w; ++col) {
-                    unsigned a = col & 1 ? bits[col >> 1] & 15U : bits[col >> 1] >> 4;
+                    unsigned a = (bits[col >> 2] >> (6 - 2 * (col & 3))) & 3U;
                     int xx = x + gl->x + col;
                     if (!a || xx < 0 || xx >= GFX_W) continue;
-                    if (a == 15U) { p[xx] = c; continue; }
+                    if (a == 3U) { p[xx] = c; continue; }
                     int d = p[xx], dr = d >> 11, dg = (d >> 5) & 63, db = d & 31, k = (int)a;
-                    dr += ((int)cr - dr) * k / 15; dg += ((int)cg - dg) * k / 15; db += ((int)cb - db) * k / 15;
+                    dr += ((int)cr - dr) * k / 3; dg += ((int)cg - dg) * k / 3; db += ((int)cb - db) * k / 3;
                     p[xx] = (uint16_t)(dr << 11 | dg << 5 | db);
                 }
             }

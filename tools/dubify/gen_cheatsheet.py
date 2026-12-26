@@ -49,7 +49,7 @@ pages = [('HOME', 'PERFORM', ['ECHO SEND', 'ECHO TIME', 'FEEDBACK', 'SPRING SEND
          ('FX', 'ECHO', ['TONE', 'WOW', 'LEVEL', 'TO SPRING']),
          ('ENV', 'SPRING', ['DECAY', 'TONE', 'LEVEL', 'PHASER']),
          ('LFO', 'MACHINE', ['PITCH', 'RATE', 'DEPTH', 'LEVEL']),
-         ('EDIT', 'MIX', ['MACHINE ECHO', 'MACHINE SPRING', 'DECK LEVEL'])]
+         ('EDIT', 'MIX', ['MACHINE ECHO', 'MACHINE SPRING', 'DECK LEVEL', 'DRIVE'])]
 cw, ch, gap, cy = 366, 530, 17, 500
 comic(M, 346, 'KNOBS 1 TO 4: PRESS A PAGE BUTTON, THE SCREEN SHOWS THE SAME CARD', f(64), PAPER, stroke=5)
 for i, (button, title, knobs) in enumerate(pages):
@@ -69,7 +69,7 @@ card(x, cy, cw, ch)
 d.text((x + cw // 2, cy + 14), 'PANEL', font=f(80), fill=RED, anchor='ma')
 d.rectangle([x + 26, cy + 108, x + cw - 26, cy + 115], fill=INK)
 panel = [('MASTER', 'VOLUME'), ('GLO', 'CLEAN: ALL FX OFF'), ('SELECT', 'FILTER'), ('SEL', 'FILTER OFF'), ('SEQ', 'BIG KNOB'),
-         ('PRESETS', 'TEMPO'), ('ALGORITHM', 'KIT'), ('ARP', 'PHASER'), ('PLAY', 'START, STOP'), ('OCT- OCT+', '2ND BANK')]
+         ('PRESETS', 'TEMPO'), ('ALGORITHM', '16 STUDIOS'), ('ARP', 'PHASER'), ('PLAY', 'START, STOP'), ('OCT- OCT+', '2ND BANK')]
 for k, (name, what) in enumerate(panel):
     y = cy + 120 + k * 40
     d.text((x + 28, y), name, font=f(40), fill=RED)

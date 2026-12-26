@@ -12,6 +12,7 @@
 
 enum { UI_WORD_HIT, UI_WORD_KILL, UI_WORD_ECHO, UI_WORD_BOIL, UI_WORD_NAME /* the name, lower case, own lettering */ };
 enum { UI_KNOB_PLAIN, UI_KNOB_FEEDBACK, UI_KNOB_FILTER };
+#define UI_SKINS 16
 typedef struct {
     uint8_t level[3];        /* low, mid, high after the kills, 0..255 */
     uint8_t kill[3];
@@ -20,6 +21,7 @@ typedef struct {
     uint8_t feedback;        /* 0..255 for 0..1.4; 182 is where it stops dying away */
     uint8_t hold, bt, bpm;
     uint8_t clean;           /* CLEAN is on: every effect off */
+    uint8_t skin;            /* which studio's look, 0..UI_SKINS-1 */
     uint16_t echo_ms;
     uint8_t beam, beam_angle;        /* a held siren: on, and where it points (256 a turn) */
     const uint8_t *hist;             /* echo level over time, a ring buffer */

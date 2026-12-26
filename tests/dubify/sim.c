@@ -55,7 +55,7 @@ static struct act show[] = {
     TURNED(B(38), KNOB1, -17), TURNED(B(38) + 0.1, KNOB3, -4),
     PRESS(B(38.3), P_FX), TURNED(B(38.5), KNOB1, -10), PRESS(B(38.7), P_HOME),
     TAPKEY(B(39), K_CRASH),
-    TAPKEY(B(41.5), K_ZAP), TAPKEY(B(43.5), K_ZAP), TURNED(B(43.7), ALGORITHM, -1),      /* the reed */
+    TAPKEY(B(41.5), K_ZAP), TAPKEY(B(43.5), K_ZAP), TURNED(B(43.7), ALGORITHM, 1), TURNED(B(43.75), ALGORITHM, 1), TURNED(B(43.8), ALGORITHM, 1),      /* three studios on: the reed */
     HOLDKEY(B(44), 0.75, K_S1), HOLDKEY(B(45), 0.36, K_S3), HOLDKEY(B(45.5), 0.9, K_S5),
     HOLDKEY(B(47), 0.36, K_S4), HOLDKEY(B(47.5), 0.36, K_S3),
     HOLDKEY(B(48), 1.5, K_HOLD),
@@ -73,7 +73,7 @@ static struct act show[] = {
     TURNED(B(67), SELECT, -2), TURNED(B(67.5), SELECT, -2), TURNED(B(68), SELECT, -2), TURNED(B(68.5), SELECT, -2),
     TURNED(B(69), SELECT, -2), TURNED(B(69.5), SELECT, -2), TURNED(B(70), SELECT, -2), TURNED(B(70.5), SELECT, -2),
     PRESS(B(71), P_SEL),
-    TURNED(B(65.3), ALGORITHM, -1), TURNED(B(65.4), ALGORITHM, -1),  /* the bank */
+    TURNED(B(65.3), ALGORITHM, -1), TURNED(B(65.4), ALGORITHM, -1),  /* two studios back: the bank */
     HOLDKEY(B(66), 1.2, K_S5), PRESS(B(70.2), P_OCT_UP), TAPKEY(B(70.5), K_S3),
     PRESS(B(72), P_ARP),                                               /* the phaser */
     TAPKEY(B(72.5), K_TONE), TAPKEY(B(74.5), K_TONE), HOLDKEY(B(75), 0.25, K_THROW), TAPKEY(B(76.5), K_TONE),
