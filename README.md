@@ -45,7 +45,10 @@ results (`dubify.fwsc`, an install page for Chrome or Edge over USB, the build l
 Before you install any firmware: back up your work with the firmware you have now. A different firmware
 may not read it and may overwrite it. To get back: [The Firmware Hub](https://thefirmwarehub.com/#official)
 installs the original V15; if the FM-1 does not start, hold OCT- while switching it on and it waits
-for an update.
+for an update. Coming from SLOOP or Felucca, go back to the original firmware first: they refuse
+FM1 Open packages (see [docs/dubify/STATUS.md](docs/dubify/STATUS.md)).
+
+Install page: <https://thomasdehghan.github.io/dubify/dubify-install.html>
 
 ## Build and test
 

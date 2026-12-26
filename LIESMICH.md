@@ -56,7 +56,11 @@ Bauprotokoll) liegen im [Zweig `ci`](../../tree/ci).
 Vor jedem Firmware-Wechsel: die eigene Arbeit mit der jetzigen Firmware sichern. Eine andere Firmware
 kann sie womöglich nicht lesen und überschreibt sie vielleicht. Zurück geht es so:
 [The Firmware Hub](https://thefirmwarehub.com/#official) spielt die Originalfirmware V15 auf. Startet das
-FM-1 nicht mehr, beim Einschalten OCT- gedrückt halten, dann wartet es auf ein Update.
+FM-1 nicht mehr, beim Einschalten OCT- gedrückt halten, dann wartet es auf ein Update. Wer von SLOOP
+oder Felucca kommt, muss erst zurück zur Originalfirmware: beide lehnen Pakete auf Basis von FM1 Open ab
+(siehe [docs/dubify/STATUS.md](docs/dubify/STATUS.md)).
+
+Installationsseite: <https://thomasdehghan.github.io/dubify/dubify-install.html>
 
 ## Bauen und prüfen
 

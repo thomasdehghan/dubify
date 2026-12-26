@@ -30,8 +30,14 @@ Nobody has run this on an FM-1 yet. Open points, most likely first:
 7. **What is left of the engine.** The official sound engine, MIDI and projects are still linked.
    Notes arriving by MIDI should play its instruments through the desk, and PLAY should start the
    pattern stored in the device. Neither has been tried. dubify has no page for Bluetooth MIDI pairing.
-8. **Installing and leaving.** From the original V15, from another firmware, and back again. Work saved
-   by another firmware may not survive.
+8. **Installing and leaving.** Work saved by another firmware may not survive.
+   - From SLOOP 2.8.5 (first try on a real FM-1, 26 Dec 2026): **refused, safely.** SLOOP and Felucca
+     only accept a package whose flash head equals their own; FM1 Open packages have a different head.
+     The install page reports "The device stopped requesting data" and SLOOP carries on unharmed.
+     The same page's "Restore original V15" is refused by SLOOP too.
+   - The way that is left: first back to M-VAVE's original firmware with a tool SLOOP accepts (The
+     Firmware Hub, "Back to official V15", or M-VAVE's M-UPGRADE), then from the original firmware to
+     dubify with the install page. Not tried yet.
 9. **The emulator.** [fm1-emulator](https://github.com/simonjohansson/fm1-emulator) runs `.fwsc` files on
    a computer. dubify has not been tried in it.
 
