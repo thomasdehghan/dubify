@@ -26,27 +26,27 @@ jobs:
           curl.exe -sS -L --fail --retry 3 -o jl.exe https://jl-update.oss-cn-shenzhen.aliyuncs.com/2.5.3.exe
           "installer: $((Get-Item jl.exe).Length) bytes, sha256 $((Get-FileHash jl.exe -Algorithm SHA256).Hash)"
           $want = 'd4bc97cf421c1ccc373dd8924ce88720ff7457b3f1478d15df4aeda6ae923bce'   # pi32/bin/clang.exe, from the FM1 Open README
+          # only ever search folders that exist: Get-ChildItem -Recurse on a missing path searches the whole drive
+          function Roots { @('C:\JL', 'C:\JLx') | Where-Object { Test-Path -LiteralPath $_ } }
           function Find-Clang {
-            Get-ChildItem C:\JL, C:\JLx -Recurse -Filter clang.exe -ErrorAction SilentlyContinue |
+            $roots = Roots
+            if (!$roots) { return }
+            Get-ChildItem -LiteralPath $roots -Recurse -Filter clang.exe -ErrorAction SilentlyContinue |
               Where-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash -ieq $want } | Select-Object -First 1
           }
           # what kind of installer is it?
           $txt = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$PWD\jl.exe"))
           foreach ($k in 'Inno Setup','Nullsoft','7-Zip','WiX','InstallShield','Qt Installer','Squirrel','Advanced Installer','InstallAware','Setup Factory') { if ($txt.Contains($k)) { "installer mentions: $k" } }
           $txt = $null
-          # 1) unpack without running anything
-          '--- 7z x'
-          7z x -y -oC:\JLx jl.exe | Select-Object -Last 6
+          # 1) unpack without running anything (it is an Inno Setup installer)
+          '--- innoextract'
+          choco install innoextract -y --no-progress --limit-output | Select-Object -Last 2
+          innoextract -s -d C:\JLx jl.exe
+          "innoextract exit code $LASTEXITCODE"
           $clang = Find-Clang
           if (!$clang) {
-            '--- innoextract'
-            choco install innoextract -y --no-progress --limit-output | Select-Object -Last 2
-            innoextract -s -d C:\JLx jl.exe
-            $clang = Find-Clang
-          }
-          if (!$clang) {
             '--- inner archives'
-            Get-ChildItem C:\JLx -Recurse -Include *.7z,*.zip,*.cab,*.exe -ErrorAction SilentlyContinue | Where-Object Length -gt 5MB | ForEach-Object {
+            Get-ChildItem -LiteralPath C:\JLx -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 5MB -and $_.Extension -in '.7z','.zip','.cab','.exe' } | ForEach-Object {
               "unpacking $($_.FullName)"; 7z x -y "-oC:\JLx\inner_$($_.BaseName)" $_.FullName | Select-Object -Last 3 }
             $clang = Find-Clang
           }
@@ -61,8 +61,11 @@ jobs:
           }
           if (!$clang) {
             '--- nothing matched. What is there:'
-            Get-ChildItem C:\JL, C:\JLx -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 300 | ForEach-Object { "$($_.FullName)  $($_.Length)" }
-            Get-ChildItem C:\JL, C:\JLx -Recurse -Filter clang.exe -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash)" }
+            $roots = Roots
+            if ($roots) {
+              Get-ChildItem -LiteralPath $roots -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 300 | ForEach-Object { "$($_.FullName)  $($_.Length)" }
+              Get-ChildItem -LiteralPath $roots -Recurse -Filter clang.exe -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash)" }
+            }
             throw 'JieLi toolchain 2.5.3 not found'
           }
           $pi32 = Split-Path -Parent (Split-Path -Parent $clang.FullName)
