@@ -362,7 +362,7 @@ static void knob(gfx_t *g, const ui_state *s)
     } else gfx_rect(g, x, y, v, h, K_GOLD);
     gfx_rect(g, x + v - 3, y - 5, 6, h + 10, INK);               /* the pointer */
     if (s->knob_kind != UI_KNOB_FILTER) {                        /* and the value as a number, 0 to 100 */
-        number(text, (s->knob_value * 100U + 127U) / 255U);
+        number(text, s->knob_number ? s->knob_number : (s->knob_value * 100U + 127U) / 255U);
         gfx_comic(g, &ui_big, 229, 191, text, 2, INK, GFX_NONE, GFX_NONE, 0);
     }
 }

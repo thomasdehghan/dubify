@@ -18,7 +18,7 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
 ## What it does
 
 - **The deck.** Three kill switches (bass, mids, highs), ONLY keys that leave one band, a sweep filter
-  (low-pass to the left, high-pass to the right), a Big Knob mode with fixed high-pass steps, a phaser.
+  (low-pass to the left, high-pass to the right), a step mode with fixed high-pass steps (SEQ), a phaser.
 - **CLEAN.** One switch (GLO) takes every effect away: the music passes dry, kills, hold and filter let
   go, echo and spring fall silent and run empty. Press it again and the desk is back as the knobs were left.
 - **The echo.** A tape echo in time with the music (tap the tempo, or it follows the sequencer). THROW sends

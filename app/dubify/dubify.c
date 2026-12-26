@@ -27,6 +27,7 @@ enum { KIT_SIREN, KIT_DROP, KIT_ZAP, KIT_BANK, KIT_MOTOR, KIT_REED, KITS };
 enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
        V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_NONE, V_COUNT };
 enum { HIST = 1024, PAGES = 5 };
+enum { TAP_MS = 350 };      /* a kill or HOLD key let go sooner than this stays on; held longer, it springs back */
 
 static const uint8_t white[16] = { 0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26 };
 static const uint8_t black[11] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25 };
@@ -48,12 +49,12 @@ static const struct { uint8_t machine, variant; } quick[6] = {
     { DUB_M_SIREN, 1 }, { DUB_M_DROP, 0 }, { DUB_M_ZAP, 0 }, { DUB_M_MOTOR, 0 }, { DUB_M_MOTOR, 1 }, { DUB_M_TONE, 0 } };
 static const char *const hit_word[DUB_M_COUNT] = { "WHEEOO!", "DOOOM!", "PEW!", "WHOOP!", "WOOOO!", "KRRANG!", "BEEP!" };
 static const char *const v_name[V_COUNT] = {
-    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "WOW", "ECHO LEVEL", "ECHO TO SPRING",
-    "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
-    "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "DRIVE", "HISS", "" };
+    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "ECHO WOBBLE", "ECHO LEVEL", "ECHO TO SPRING",
+    "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
+    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "" };
 static const char *const v_short[V_COUNT] = {
-    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOW", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "DRIVE", "HISS", 0 };
+    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOBBLE", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
+    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", 0 };
 static const uint8_t page_value[PAGES][4] = {
     { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
     { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
@@ -93,7 +94,7 @@ static const struct studio {
     { "HALFSTEP", KIT_DROP,  2, 0,     { 45, 50,  5, 20,  60, 40, 60,   40, 35,  5 } },  /* sub weight, space, a dark room */
 };
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
-static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "1/4 T" };
+static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "TRIPLET" };
 /* Big Knob: fixed high-pass steps (off, 70 Hz .. 5 kHz), as on the old consoles */
 static const float big_knob[10] = { 0.0f, 0.212f, 0.276f, 0.347f, 0.438f, 0.561f, 0.684f, 0.806f, 0.878f, 0.969f };
 
@@ -110,6 +111,18 @@ static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next
 static uint8_t sound_machine[27], sound_variant[27];
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+
+/* The encoders. A slow click is exactly one step, so a value can be set to the digit; the
+ * quicker the clicks follow each other, the further each one goes, so half a turn of the
+ * wrist crosses the whole range. Returns steps for the detents just read. */
+static int steps(unsigned e, int turn, uint32_t now)
+{
+    static uint32_t at[7];
+    uint32_t gap = now - at[e];
+    int n = turn < 0 ? -turn : turn;
+    at[e] = now;
+    return turn * (n > 1 || gap < 35U ? 7 : gap < 60U ? 4 : gap < 110U ? 2 : 1);
+}
 
 static void say(const char *word, int kind, uint32_t now)
 {
@@ -172,6 +185,8 @@ static void show_knob(unsigned v, int index, uint32_t now)
     ui.knob_kind = v == V_FEEDBACK ? UI_KNOB_FEEDBACK : UI_KNOB_PLAIN;
     ui.knob_index = (uint8_t)index;
     ui.knob_value = (uint8_t)(clamp01(val[v]) * 255.0f);
+    ui.knob_number = v == V_TIME ? (uint16_t)(time_seconds() * 1000.0f) : 0;       /* the echo time reads in milliseconds */
+    ui.page = 0;                                    /* a knob turned: the card has done its job */
     knob_until = now + 1200U;
 }
 static void show_page(uint32_t now)
@@ -193,8 +208,8 @@ static void apply_filter(void)
 static void show_filter(uint32_t now)
 {
     float f = big ? big_knob[big_step] : filter;
-    ui.knob = big ? "BIG KNOB" : f < 0 ? "LOW-PASS" : f > 0 ? "HIGH-PASS" : "FILTER OFF";
-    ui.knob_kind = UI_KNOB_FILTER; ui.knob_index = 4;
+    ui.knob = f == 0 ? "FILTER OFF" : big ? "HIGH-PASS STEP" : f < 0 ? "LOW-PASS" : "HIGH-PASS";
+    ui.knob_kind = UI_KNOB_FILTER; ui.knob_index = 4; ui.page = 0;
     ui.knob_value = (uint8_t)(127.0f + f * 127.0f);
     knob_until = now + 1200U;
 }
@@ -361,13 +376,17 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         if (pressed & (1U << page_button[i])) { page = (uint8_t)i; show_page(now); }
     if (ui.page && (buttons & (1U << page_button[page]))) page_until = now + 700U;   /* held: the card stays */
     if (pressed & (1U << B_SEL)) { filter = 0.0f; big_step = 0; apply_filter(); show_filter(now); }
-    if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "BIG KNOB!" : "SMOOTH!", UI_WORD_ECHO, now); }
-    if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "DRY!", UI_WORD_ECHO, now); }
+    if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "STEPS!" : "SWEEP!", UI_WORD_ECHO, now); }
+    if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "PHASER OFF", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_GLO)) set_clean(!clean, now);
-    if (pressed & (1U << B_PLAY)) result |= DUBIFY_TOGGLE_PLAY;
+    if (pressed & (1U << B_PLAY)) { result |= DUBIFY_TOGGLE_PLAY; say(playing ? "STOP!" : "PLAY!", UI_WORD_HIT, now); }
     if (!((buttons & both) == both)) {
         int step = !!(pressed & (1U << B_OCT_UP)) - !!(pressed & (1U << B_OCT_DOWN));
-        if (step) bank = kit == KIT_REED ? (uint8_t)((bank + 3 + step) % 3) : (uint8_t)(step > 0);
+        if (step) {
+            static const char *const bank_word[3] = { "BANK 1", "BANK 2", "BANK 3" };
+            bank = kit == KIT_REED ? (uint8_t)((bank + 3 + step) % 3) : (uint8_t)(step > 0);
+            say(bank_word[bank], UI_WORD_ECHO, now);
+        }
     }
 
     /* ---- encoders */
@@ -375,8 +394,8 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         int turn = c->encoders[E_KNOB1 + i];
         unsigned v = page_value[page][i];
         if (!turn || v == V_NONE) continue;
-        if (turn > 2 || turn < -2) turn *= 3;
-        val[v] = clamp01(val[v] + (float)turn * (1.0f / 64.0f));
+        /* whole hundredths, so the number on the screen moves by one for one click */
+        val[v] = clamp01((float)((int)(val[v] * 100.0f + 0.5f) + steps((unsigned)(E_KNOB1 + i), turn, now)) * 0.01f);
         if (v == V_TIME) synced = 0;
         if (v == V_FEEDBACK) {
             if (val[v] * 255.0f > 182.0f && ui.feedback <= 182) say("BOILING!", UI_WORD_BOIL, now);
@@ -392,17 +411,19 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
             big_step = (uint8_t)(s < 0 ? 0 : s > 9 ? 9 : s);
         } else {
             float before = filter;
-            if (turn > 2 || turn < -2) turn *= 3;
-            filter += (float)turn * (1.0f / 48.0f);
+            filter += (float)steps(E_SELECT, turn, now) * (1.0f / 64.0f);
             if ((before < 0 && filter > 0) || (before > 0 && filter < 0)) filter = 0.0f;   /* the middle catches */
             filter = filter < -1.0f ? -1.0f : filter > 1.0f ? 1.0f : filter;
         }
         apply_filter(); show_filter(now);
     }
     if (c->encoders[E_PRESETS]) {
-        bpm += (float)c->encoders[E_PRESETS];
+        bpm = (float)((int)(bpm + 0.5f) + steps(E_PRESETS, c->encoders[E_PRESETS], now));
         bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
-        synced = 1; sync_time(); apply(V_TIME); show_knob(V_TIME, 1, now);
+        synced = 1; sync_time(); apply(V_TIME);
+        ui.knob = "TEMPO"; ui.knob_kind = UI_KNOB_PLAIN; ui.knob_index = 4; ui.page = 0;      /* its own banner, in BPM */
+        ui.knob_value = (uint8_t)((bpm - 40.0f) * (255.0f / 160.0f)); ui.knob_number = (uint16_t)bpm;
+        knob_until = now + 1200U;
     }
     if (c->encoders[E_ALGORITHM]) {
         release_all(now);
@@ -416,27 +437,31 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     /* ---- the desk keys */
     for (int b = 0; b < 3; ++b) {
         uint32_t bit = 1U << white[b];
-        if (key_on & bit) { kill_down[b] = 1; kill_since[b] = now; say(kill_latched[b] ? (b ? "BACK!" : "BASS!") : "KILL!", kill_latched[b] ? UI_WORD_HIT : UI_WORD_KILL, now); }
+        static const char *const gone[3] = { "NO BASS!", "NO MIDS!", "NO HIGHS!" }, *const back[3] = { "BASS!", "MIDS!", "HIGHS!" };
+        if (key_on & bit) {
+            kill_down[b] = 1; kill_since[b] = now;
+            say(kill_latched[b] ? back[b] : gone[b], kill_latched[b] ? UI_WORD_HIT : UI_WORD_KILL, now);
+        }
         if (key_off & bit && kill_down[b]) {
-            if (now - kill_since[b] < 250U) kill_latched[b] = !kill_latched[b];      /* a tap stays */
-            else if (!kill_latched[b] && b == 0) say("BASS!", UI_WORD_HIT, now);
+            if (now - kill_since[b] < TAP_MS) kill_latched[b] = !kill_latched[b];    /* a tap stays */
+            else say(kill_latched[b] ? gone[b] : back[b], kill_latched[b] ? UI_WORD_KILL : UI_WORD_HIT, now);   /* held: it springs back */
             kill_down[b] = 0;
         }
     }
     apply_kills(keys);
     if (!clean) {                                                   /* clean: nothing feeds or freezes the echo */
-        if (key_on & (1U << white[3])) { dub_throw(d, 1); say("ECHO!", UI_WORD_ECHO, now); }
+        if (key_on & (1U << white[3])) { dub_throw(d, 1); say("THROW!", UI_WORD_ECHO, now); }
         if (key_off & (1U << white[3])) dub_throw(d, 0);
         if (key_on & (1U << white[4])) { hold_down = 1; hold_since = now; if (!hold_latched) say("HOLD!", UI_WORD_ECHO, now); }
         if (key_off & (1U << white[4]) && hold_down) {
-            if (now - hold_since < 250U) hold_latched = !hold_latched;
+            if (now - hold_since < TAP_MS) hold_latched = !hold_latched;
             hold_down = 0;
         }
         ui.hold = (uint8_t)(hold_down ? !hold_latched : hold_latched);
         dub_hold(d, ui.hold);
         if (key_on & (1U << white[5])) { dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now); }
         if (key_off & (1U << white[5])) dub_cut(d, 0);
-        if (key_on & (1U << white[6])) { dub_push(d, 1); say("BOILING!", UI_WORD_BOIL, now); }
+        if (key_on & (1U << white[6])) { dub_push(d, 1); say("PUSH!", UI_WORD_BOIL, now); }
         if (key_off & (1U << white[6])) dub_push(d, 0);
     }
     ui.feedback = !clean && ((keys >> white[6]) & 1U) ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);

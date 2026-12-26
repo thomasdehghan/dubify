@@ -19,3 +19,10 @@
 - Sixteen studios on ALGORITHM (it chose the kit before): each sets the echo, the spring, drive and tape hiss,
   the machines on the keys and the paint on the screen. Two new sound parameters, drive and hiss; DRIVE is
   knob 4 on the MIX page. The controller is compiled for size.
+- Handling, after the first hours on the device: a slow click of a knob is exactly one step and the number
+  on the screen moves by one; quick clicks run (up to seven steps each), so half a turn crosses the range.
+  Before, a full sweep took three turns. The same for the filter and the tempo. Turning a knob puts the page
+  card away at once. The tempo has its own banner in BPM, the echo time reads in milliseconds. A kill or HOLD
+  key counts as a tap for 350 ms (was 250). OCT and PLAY say what they did.
+- Words: a key shows its own name (THROW, PUSH), a kill says which band (NO BASS, NO MIDS, NO HIGHS), the
+  step filter is no longer called like a studio (STEPS, SWEEP), WOW is WOBBLE, DECK LEVEL is MUSIC LEVEL.

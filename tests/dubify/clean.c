@@ -25,7 +25,7 @@ int main(void)
                                 DUB_P_REV_LEVEL, DUB_P_PHASER, DUB_P_MACH_ECHO, DUB_P_MACH_REV };
     float before[DUB_P_COUNT], *par = dubify_dub.par;
     sim_boot(1); run(40);
-    sim_control(TURN, KNOB1, 20); sim_control(TURN, KNOB3, 6); run(20);     /* echo send and feedback up */
+    sim_control(TURN, KNOB1, 4); sim_control(TURN, KNOB3, 2); run(20);      /* echo send and feedback up */
     press(P_ARP);                                                           /* the phaser on */
     tap(K_KILL_LOW); tap(K_HOLD);                                           /* a latched kill, a latched hold */
     run(700);                                                               /* past the words, about two seconds */

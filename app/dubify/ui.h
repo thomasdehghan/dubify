@@ -32,6 +32,7 @@ typedef struct {
     uint8_t word_age, word_slot, word_kind;
     const char *knob;                /* the knob being turned; 0: none */
     uint8_t knob_value, knob_kind, knob_index;
+    uint16_t knob_number;            /* shown in place of 0..100 when not 0: a tempo, milliseconds */
     const char *const *page;         /* four knob names, shown briefly after a page button; 0: none */
     const char *page_title;          /* the name of that page */
     const char *machine;             /* bottom right corner; 0: none */

@@ -45,7 +45,7 @@ dann SIREN, DROP, ZAP, MOTOR, BOOM, TONE.
 
 Regler 1 bis 4 folgen der Seite: HOME (Echo-Send, Echo-Zeit, Feedback, Feder-Send), FX (Echo), ENV (Feder
 und Phaser), LFO (Maschine), EDIT (Mischung). SELECT ist der Filter, SEL stellt ihn aus, SEQ schaltet den
-Big Knob. PRESETS ist das Tempo, ALGORITHM wählt das Studio, ARP den Phaser, PLAY startet den Sequencer.
+Filter auf feste Stufen. PRESETS ist das Tempo, ALGORITHM wählt das Studio, ARP den Phaser, PLAY startet den Sequencer.
 
 **GLO ist CLEAN:** ein Druck nimmt alle Effekte weg. Die Musik läuft trocken durch, Kills, Hold und Filter
 lassen los, Echo und Hall verstummen und laufen leer, die Taste leuchtet, oben steht CLEAN. Noch ein Druck,
