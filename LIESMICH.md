@@ -79,4 +79,4 @@ auf der er aufbaut ([LICENSE.md](LICENSE.md)). Klangerzeugung und Funk von FM1 O
 SDK mit eigenen Bedingungen ([THIRD_PARTY.md](THIRD_PARTY.md)).
 
 Gebaut auf [FM1 Open](https://github.com/m-vave/fm1_open) von M-VAVE. Schriften: Bangers und Titan One (SIL Open Font
-License 1.1) und Permanent Marker (Apache License 2.0). dubify ist nicht mit M-VAVE verbunden.
+License 1.1). dubify ist nicht mit M-VAVE verbunden.

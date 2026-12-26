@@ -74,5 +74,5 @@ dubify's own code is GPL-3.0-only with the FM1 SDK linking exception, like the a
 their own terms ([THIRD_PARTY.md](THIRD_PARTY.md)).
 
 Built on [FM1 Open](https://github.com/m-vave/fm1_open) by M-VAVE. Screen fonts: Bangers and Titan One (SIL Open
-Font License 1.1) and Permanent Marker (Apache License 2.0), licence texts in `third_party/dubify-fonts/`.
+Font License 1.1), licence texts in `third_party/dubify-fonts/`.
 dubify is not affiliated with M-VAVE. M-VAVE and FM-1 are trademarks of their owners.

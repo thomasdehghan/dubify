@@ -10,3 +10,6 @@
 - dubify owns the panel. The official app fills the flash, so the groovebox pages are not built.
 - Builds on GitHub with the official toolchain: 448,560 of 453,921 bytes.
 - The name is written dubify, in lower case, everywhere, with its own lettering on the screen.
+- First run on a real FM-1 (26 Dec 2026): picture, sound and Bluetooth music work.
+- Larger type after that first run: nothing on the screen is smaller than 22 pixels any more, knob
+  names and values are 32 pixels, a page button shows a full card with what the four knobs do.

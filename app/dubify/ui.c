@@ -223,25 +223,32 @@ static void furniture(gfx_t *g, const ui_state *s)
         int c = cap_q / 4;
         gfx_blob(g, 120 - c * 46 / 100, 120 - c * 48 / 100, c / 4, c / 7, 1, 5, PAPER, 0, -1);
     }
+    /* the four corners. Nothing on this screen is set smaller than the 22 pixel face. */
     number(text, s->bpm);
-    gfx_comic(g, &ui_mid, 3, -1, text, 0, PAPER, GFX_NONE, INK, 11);
-    gfx_text(g, &ui_marker, 4, 17, "bpm", SPLAT, 0);
-    gfx_blob(g, 226, 13, 10, 10, 1, 21, s->bt ? GREEN : WALL, PAPER, 0);
-    gfx_comic(g, &ui_small, 226, 5, "BT", 1, s->bt ? INK : SPLAT, GFX_NONE, GFX_NONE, 0);
+    gfx_comic(g, &ui_big, 4, 0, text, 0, PAPER, GFX_NONE, INK, 11);
+    gfx_comic(g, &ui_mid, 4, 32, "BPM", 0, GOLD, GFX_NONE, INK, 0);
+    gfx_blob(g, 220, 20, 18, 18, 1, 21, s->bt ? GREEN : WALL, PAPER, 0);
+    gfx_comic(g, &ui_mid, 220, 8, "BT", 1, s->bt ? INK : SPLAT, GFX_NONE, GFX_NONE, 0);
     number(text, s->echo_ms);
-    gfx_text(g, &ui_marker, 4, 203, "ms", SPLAT, 0);
-    gfx_comic(g, &ui_mid, 3, 217, text, 0, s->hold ? GOLD : PAPER, GFX_NONE, INK, 12);
-    if (s->machine) gfx_comic(g, &ui_small, 237, 221, s->machine, 2, GOLD, GFX_NONE, INK, 13);
+    gfx_comic(g, &ui_mid, 4, 181, "MS", 0, GOLD, GFX_NONE, INK, 0);
+    gfx_comic(g, &ui_big, 4, 202, text, 0, s->hold ? GOLD : PAPER, GFX_NONE, INK, 12);
+    if (s->machine) {
+        const gfx_font *f = gfx_text_width(&ui_big, s->machine) <= 74 ? &ui_big : &ui_mid;
+        gfx_comic(g, f, 237, 237 - f->height, s->machine, 2, GOLD, GFX_NONE, INK, 13);
+    }
 }
 static void word(gfx_t *g, const ui_state *s)
 {
-    static const uint8_t place[4][2] = { { 70, 186 }, { 172, 54 }, { 170, 186 }, { 70, 54 } };
+    static const uint8_t place[4][2] = { { 80, 178 }, { 160, 62 }, { 160, 178 }, { 80, 62 } };
     static const uint8_t grow[3] = { 62, 120, 106 };
     if (!s->word) return;
     int cx = place[s->word_slot & 3][0], cy = place[s->word_slot & 3][1];
     int k = s->word_age < 3 ? grow[s->word_age] : 100;
-    const gfx_font *f = s->word_kind == UI_WORD_NAME ? &ui_name : gfx_text_width(&ui_mid, s->word) > 80 ? &ui_small : &ui_mid;
-    int rx = (gfx_text_width(f, s->word) / 2 + 22) * k / 100, ry = 27 * k / 100;
+    const gfx_font *f = s->word_kind == UI_WORD_NAME ? &ui_name : gfx_text_width(&ui_big, s->word) > 150 ? &ui_mid : &ui_big;
+    int half = gfx_text_width(f, s->word) / 2 + 24;
+    if (cx < half + 2) cx = half + 2;                           /* big letters: keep the burst on the screen */
+    if (cx > 238 - half) cx = 238 - half;
+    int rx = half * k / 100, ry = (f->height + 22) / 2 * k / 100;
     uint16_t fill = s->word_kind == UI_WORD_KILL || s->word_kind == UI_WORD_BOIL ? RED : s->word_kind == UI_WORD_ECHO ? PAPER : GOLD;
     uint16_t ink = s->word_kind == UI_WORD_BOIL ? GOLD : s->word_kind == UI_WORD_ECHO ? RED : PAPER;
     unsigned seed = 90U + s->word_slot;
@@ -249,41 +256,53 @@ static void word(gfx_t *g, const ui_state *s)
     gfx_burst(g, cx, cy, rx, ry, 70, 11, seed, fill, INK, 1);
     if (s->word_age) gfx_comic(g, f, cx, cy - f->height / 2 - 1, s->word, 1, ink, GFX_NONE, INK, seed);
 }
-static void knob(gfx_t *g, const ui_state *s)
+static const char *const digit[4] = { "1", "2", "3", "4" };
+/* After a page button: a card over the speaker with the page's name and what the four
+ * knobs do now, one to a line, in the big face. */
+static void page_card(gfx_t *g, const ui_state *s)
 {
-    static const int16_t quad[8] = { 9, 181, 231, 178, 233, 233, 7, 235 };
-    if (!s->knob && !s->page) return;
+    static const int16_t quad[8] = { 7, 14, 233, 10, 236, 228, 4, 231 };
     gfx_poly(g, quad, 4, PAPER);
     gfx_poly_ink(g, quad, 4, 1, 1, 40, INK);
-    if (!s->knob) {                                              /* what the four knobs do now */
-        static const char *const digit[4] = { "1", "2", "3", "4" };
-        for (int i = 0; i < 4; ++i) {
-            int x = i & 1 ? 126 : 18, y = i & 2 ? 208 : 184;
-            gfx_comic(g, &ui_small, x, y, digit[i], 0, RED, GFX_NONE, GFX_NONE, 0);
-            if (s->page[i]) gfx_comic(g, &ui_small, x + 13, y, s->page[i], 0, INK, GFX_NONE, GFX_NONE, 42U + (unsigned)i);
-        }
-        return;
+    if (s->page_title) gfx_comic(g, &ui_big, 120, 13, s->page_title, 1, RED, GFX_NONE, GFX_NONE, 7);
+    gfx_rect(g, 18, 53, 204, 3, INK);
+    for (int i = 0; i < 4; ++i) {
+        int y = 58 + 42 * i;
+        if (!s->page[i]) continue;
+        gfx_comic(g, &ui_big, 18, y, digit[i], 0, RED, GFX_NONE, GFX_NONE, 0);
+        gfx_comic(g, &ui_big, 50, y, s->page[i], 0, INK, GFX_NONE, GFX_NONE, 42U + (unsigned)i);
     }
-    gfx_comic(g, &ui_mid, 17, 182, s->knob, 0, INK, GFX_NONE, GFX_NONE, 41);
-    for (int i = 0; i < 4; ++i) {                                /* which of the four knobs */
-        gfx_rect(g, 180 + 12 * i, 187, 9, 9, INK);
-        gfx_rect(g, 182 + 12 * i, 189, 5, 5, i == s->knob_index ? RED : PAPER);
-    }
-    int x = 17, y = 210, w = 206, h = 15, v = s->knob_value * w / 255;
-    gfx_rect(g, x - 2, y - 2, w + 4, h + 4, INK);
+}
+/* While a knob turns: its number and name in the big face, a thick bar, and the value. */
+static void knob(gfx_t *g, const ui_state *s)
+{
+    static const int16_t quad[8] = { 6, 147, 234, 143, 237, 233, 3, 236 };
+    char text[8];
+    if (!s->knob) { if (s->page) page_card(g, s); return; }
+    gfx_poly(g, quad, 4, PAPER);
+    gfx_poly_ink(g, quad, 4, 1, 1, 40, INK);
+    int tx = 14;
+    if (s->knob_index < 4) { gfx_comic(g, &ui_big, tx, 147, digit[s->knob_index], 0, RED, GFX_NONE, GFX_NONE, 0); tx += 26; }
+    gfx_comic(g, &ui_big, tx, 147, s->knob, 0, INK, GFX_NONE, GFX_NONE, 41);
+    int x = 14, y = 197, h = 26, w = s->knob_kind == UI_KNOB_FILTER ? 212 : 150, v = s->knob_value * w / 255;
+    gfx_rect(g, x - 3, y - 3, w + 6, h + 6, INK);
     gfx_rect(g, x, y, w, h, RGB(214, 196, 158));
     if (s->knob_kind == UI_KNOB_FEEDBACK) {
         int unity = 182 * w / 255;
         gfx_rect(g, x, y, v < unity / 2 ? v : unity / 2, h, GREEN);
         if (v > unity / 2) gfx_rect(g, x + unity / 2, y, (v < unity ? v : unity) - unity / 2, h, GOLD);
         if (v > unity) gfx_rect(g, x + unity, y, v - unity, h, RED);
-        gfx_rect(g, x + unity - 1, y - 5, 3, h + 10, INK);
+        gfx_rect(g, x + unity - 1, y - 6, 3, h + 12, INK);
     } else if (s->knob_kind == UI_KNOB_FILTER) {
         int mid = x + w / 2;
-        if (v < 127) gfx_rect(g, x + v, y, mid - x - v, h, RED); else gfx_rect(g, mid, y, x + v - mid, h, GREEN);
-        gfx_rect(g, mid - 1, y - 5, 3, h + 10, INK);
+        if (v < w / 2) gfx_rect(g, x + v, y, mid - x - v, h, RED); else gfx_rect(g, mid, y, x + v - mid, h, GREEN);
+        gfx_rect(g, mid - 1, y - 6, 3, h + 12, INK);
     } else gfx_rect(g, x, y, v, h, GOLD);
-    gfx_rect(g, x + v - 2, y - 3, 4, h + 6, INK);                /* the pointer */
+    gfx_rect(g, x + v - 3, y - 5, 6, h + 10, INK);               /* the pointer */
+    if (s->knob_kind != UI_KNOB_FILTER) {                        /* and the value as a number, 0 to 100 */
+        number(text, (s->knob_value * 100U + 127U) / 255U);
+        gfx_comic(g, &ui_big, 229, 191, text, 2, INK, GFX_NONE, GFX_NONE, 0);
+    }
 }
 
 void ui_draw(gfx_t *g, const ui_state *s)

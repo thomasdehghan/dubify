@@ -52,8 +52,8 @@ static const char *const v_name[V_COUNT] = {
     "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
     "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", "" };
 static const char *const v_short[V_COUNT] = {
-    "ECHO", "TIME", "FEEDBK", "SPRING", "TONE", "WOW", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "ECHO", "SPRING", "DECK", 0 };
+    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOW", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
+    "PHASER", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "DECK LEVEL", 0 };
 static const uint8_t page_value[PAGES][4] = {
     { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
     { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
@@ -62,6 +62,7 @@ static const uint8_t page_value[PAGES][4] = {
     { V_MSEND, V_MREV, V_DLEVEL, V_NONE },         /* EDIT: mix */
 };
 static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
+static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MACHINE", "MIX" };
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
 static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "1/4 T" };
 /* Big Knob: fixed high-pass steps (off, 70 Hz .. 5 kHz), as on the old consoles */
@@ -145,8 +146,8 @@ static void show_knob(unsigned v, int index, uint32_t now)
 static void show_page(uint32_t now)
 {
     for (int i = 0; i < 4; ++i) page_names[i] = v_short[page_value[page][i]];
-    ui.page = page_names; ui.knob = 0;
-    page_until = now + 1500U;
+    ui.page = page_names; ui.page_title = page_title[page]; ui.knob = 0;
+    page_until = now + 2200U;                       /* long enough to read five lines */
 }
 static void choose_kit(unsigned k)
 {
@@ -296,6 +297,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     /* ---- buttons */
     for (unsigned i = 0; i < PAGES; ++i)
         if (pressed & (1U << page_button[i])) { page = (uint8_t)i; show_page(now); }
+    if (ui.page && (buttons & (1U << page_button[page]))) page_until = now + 700U;   /* held: the card stays */
     if (pressed & (1U << B_SEL)) { filter = 0.0f; big_step = 0; apply_filter(); show_filter(now); }
     if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "BIG KNOB!" : "SMOOTH!", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "DRY!", UI_WORD_ECHO, now); }

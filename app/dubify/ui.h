@@ -30,6 +30,7 @@ typedef struct {
     const char *knob;                /* the knob being turned; 0: none */
     uint8_t knob_value, knob_kind, knob_index;
     const char *const *page;         /* four knob names, shown briefly after a page button; 0: none */
+    const char *page_title;          /* the name of that page */
     const char *machine;             /* bottom right corner; 0: none */
     uint16_t frame;
 } ui_state;
