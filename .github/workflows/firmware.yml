@@ -85,21 +85,23 @@ jobs:
       - name: Firmware
         shell: pwsh
         run: |
-          $failed = $null
-          try { ./sdk/Build.ps1 -FirmwareOnly -Toolchain $env:FM1_PI32_TOOLCHAIN } catch { $failed = $_ }
-          if (Test-Path build\dx7\firmware-report.json) {
-            $r = Get-Content build\dx7\firmware-report.json -Raw | ConvertFrom-Json
-            "dubify app image: $($r.app_image_bytes) bytes (limit 453921), heap $($r.runtime_heap_bytes)"
-            $r.sections | ForEach-Object { "  {0,-28} {1,8} {2}" -f $_.name, $_.bytes, $_.nobits }
-            'largest symbols:'
-            & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort build\dx7\sdk.elf | Select-Object -Last 70
-          }
-          if ($failed) { throw $failed }
           New-Item -ItemType Directory -Force out | Out-Null
+          $failed = $null
+          & {
+            try { ./sdk/Build.ps1 -FirmwareOnly -Toolchain $env:FM1_PI32_TOOLCHAIN *>&1 } catch { $script:failed = $_; "FAILED: $_" }
+            if (Test-Path build\dx7\firmware-report.json) {
+              $r = Get-Content build\dx7\firmware-report.json -Raw | ConvertFrom-Json
+              "dubify app image: $($r.app_image_bytes) bytes (limit 453921), heap $($r.runtime_heap_bytes)"
+              $r.sections | ForEach-Object { "  {0,-28} {1,8} {2}" -f $_.name, $_.bytes, $_.nobits }
+              'largest symbols:'
+              & "$env:FM1_PI32_TOOLCHAIN\bin\llvm-nm.exe" --print-size --size-sort build\dx7\sdk.elf | Select-Object -Last 70
+            }
+          } | Tee-Object -FilePath out\firmware.log
+          if ($failed) { throw $failed }
           $fw = Get-ChildItem build -Recurse -Filter *.fwsc | Select-Object -First 1
-          "package: $($fw.FullName)  $($fw.Length) bytes"
+          "package: $($fw.FullName)  $($fw.Length) bytes  sha256 $((Get-FileHash $fw.FullName -Algorithm SHA256).Hash)" | Tee-Object -FilePath out\firmware.log -Append
           Copy-Item $fw.FullName out\dubify-test.fwsc
-          Copy-Item build\dx7\sdk.map, build\dx7\firmware-report.json out
+          Copy-Item build\dx7\firmware-report.json out
       - name: Distribution package
         id: package
         continue-on-error: true
@@ -107,9 +109,9 @@ jobs:
         env:
           FM1_SOURCE_URL: https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip
         run: |
-          .\build.bat --web
+          .\build.bat --web *>&1 | Tee-Object -FilePath out\package.log
           if ($LASTEXITCODE -ne 0) { throw 'web build failed' }
-          .\build.bat --package
+          .\build.bat --package *>&1 | Tee-Object -FilePath out\package.log -Append
           if ($LASTEXITCODE -ne 0) { throw 'package build failed' }
           Copy-Item build\dx7\generated\FM1_OFFICIAL_OPEN.fwsc out\dubify.fwsc
           Copy-Item build\official-web -Destination out\web -Recurse
@@ -119,6 +121,22 @@ jobs:
           name: dubify
           path: |
             out/**
+      - name: Results on the ci branch
+        if: always()
+        shell: pwsh
+        run: |
+          if (!(Test-Path out)) { New-Item -ItemType Directory -Force out | Out-Null }
+          "commit ${{ github.sha }}" | Out-File out\commit.txt -Encoding utf8
+          $tmp = Join-Path $env:RUNNER_TEMP 'ci'
+          git worktree add --detach $tmp | Out-Null
+          Push-Location $tmp
+          git checkout -q --orphan ci
+          git rm -rfq .
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') . -Recurse -Force
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Build results for ${{ github.sha }}"
+          git push -f origin ci
+          Pop-Location
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') && steps.package.outcome == 'success'
         uses: softprops/action-gh-release@v2
