@@ -26,3 +26,6 @@
   key counts as a tap for 350 ms (was 250). OCT and PLAY say what they did.
 - Words: a key shows its own name (THROW, PUSH), a kill says which band (NO BASS, NO MIDS, NO HIGHS), the
   step filter is no longer called like a studio (STEPS, SWEEP), WOW is WOBBLE, DECK LEVEL is MUSIC LEVEL.
+- The sound keys: every studio has its own sixteen sounds, eight on the keys and eight more on OCT+ (six
+  kits were shared between sixteen studios, and OCT did nothing in four of them). PITCH, RATE and DEPTH now
+  reach everything on the keys, the reed's pitch included. Each sound of the bank shouts its own word.

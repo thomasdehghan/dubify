@@ -69,7 +69,7 @@ card(x, cy, cw, ch)
 d.text((x + cw // 2, cy + 14), 'PANEL', font=f(80), fill=RED, anchor='ma')
 d.rectangle([x + 26, cy + 108, x + cw - 26, cy + 115], fill=INK)
 panel = [('MASTER', 'VOLUME'), ('GLO', 'CLEAN: ALL FX OFF'), ('SELECT', 'FILTER'), ('SEL', 'FILTER OFF'), ('SEQ', 'FILTER IN STEPS'),
-         ('PRESETS', 'TEMPO'), ('ALGORITHM', '16 STUDIOS'), ('ARP', 'PHASER ON, OFF'), ('PLAY', 'START, STOP'), ('OCT- OCT+', '2ND BANK')]
+         ('PRESETS', 'TEMPO'), ('ALGORITHM', '16 STUDIOS'), ('ARP', 'PHASER ON, OFF'), ('PLAY', 'START, STOP'), ('OCT- OCT+', 'SOUNDS 1-8, 9-16')]
 for k, (name, what) in enumerate(panel):
     y = cy + 120 + k * 40
     d.text((x + 28, y), name, font=f(40), fill=RED)
@@ -107,6 +107,6 @@ for slot, a, b, col in black:
         d.text((x, ky - 38), a, font=fit(a, 42, 88), fill=col, anchor='mm')
 ly = ky + kh + 46
 comic(kx + kw * 3 // 2, ly, 'KILLS AND HOLD: TAP STAYS, HOLD LETS GO', f(46), PAPER, anchor='lm', stroke=4)
-comic(kx + 12 * kw, ly, 'THE EIGHT SOUNDS OF THE KIT', f(46), GOLD, anchor='mm', stroke=4)
-comic(W - M, 1100, 'KITS: SIREN · DROP · ZAP · BANK · MOTOR · REED', f(56), GOLD, anchor='rm', stroke=5)
+comic(kx + 12 * kw, ly, 'EIGHT SOUNDS OF THE STUDIO · OCT+: EIGHT MORE', f(46), GOLD, anchor='mm', stroke=4)
+comic(W - M, 1100, '16 STUDIOS: TURN ALGORITHM', f(56), GOLD, anchor='rm', stroke=5)
 im.save('docs/dubify/cheatsheet.png')
