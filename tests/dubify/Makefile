@@ -7,7 +7,7 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c $(ROOT)/app/dubify/dub_setup.c
 
-all: divisions core path clean studios lights bench show
+all: divisions core path clean studios lights bench start show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -43,13 +43,18 @@ lights: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
 	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o lights.c fptrap.c -lm -o $(OUT)/lights
 	$(OUT)/lights
-# the bench build's staged start, in the simulator
+# a bench build: nothing starts by itself, every part on command
 bench: | $(OUT)
-	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_bench.o
-	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST $(APP) $(OUT)/Simulator_bench.o bench.c fptrap.c -lm -o $(OUT)/bench
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=1 -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_bench.o
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=1 $(APP) $(OUT)/Simulator_bench.o bench.c fptrap.c -lm -o $(OUT)/bench
 	$(OUT)/bench
+# how a release starts: by itself, in parts; not at all with REC held at power-on
+start: | $(OUT)
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=2 -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_start.o
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=2 $(APP) $(OUT)/Simulator_start.o start.c fptrap.c -lm -o $(OUT)/start
+	$(OUT)/start
 # needs ffmpeg
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all divisions core path clean studios lights bench show film
+.PHONY: all divisions core path clean studios lights bench start show film

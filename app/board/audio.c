@@ -91,7 +91,7 @@ int fm1_audio_start(void)
     memset(transmit, 0, sizeof transmit);
     fm1_output_reset();
 #ifdef DUBIFY_BENCH
-    ++mute_depth;       /* on the bench the interrupt renders nothing until it is told to (fm1_audio_resume) */
+    ++mute_depth;       /* the interrupt renders nothing until dubify's start says so (dubify/bench.h, fm1_audio_resume) */
 #endif
     FM1_ALNK_CON0 = 0; FM1_ALNK_CON1 = 0; FM1_ALNK_CON2 = 0; FM1_ALNK_CON3 = 0;
     FM1_AUDIO_PORT_ROUTE &= ~(3U << 6); /* fixed port C route */

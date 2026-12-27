@@ -19,10 +19,11 @@ static void transport(unsigned status)               /* 0xfb continue, 0xfc stop
     (void)groove_midi_local(message, 1);
 }
 #ifdef DUBIFY_BENCH
-/* The bench (bench.h): which parts were asked for, which are running, and the last step
- * begun (odd) or finished (even), for whoever reads it from outside. */
-static uint8_t bench_want, bench_have, bench_step;
-static uint32_t bench_at, bench_passes;
+/* The start in parts (bench.h): which parts were asked for, which are running, the last
+ * step begun (odd) or finished (even), and how this start goes: 0 not decided yet,
+ * 1 by itself, 2 waiting to be told (a bench build, or REC held at power-on). */
+static uint8_t bench_want, bench_have, bench_step, bench_mode;
+static uint32_t bench_at, bench_passes, bench_boot;
 #ifndef FM1_HOST_TEST
 void fm1_audio_resume(void);
 #endif
@@ -36,15 +37,27 @@ void dubify_bench_report(uint8_t out[16])
     uint32_t now = fm1_millis();
     out[0] = bench_want; out[1] = bench_have; out[2] = bench_step; out[3] = dubify_ready;
     for (unsigned i = 0; i < 4; ++i) { out[4 + i] = (uint8_t)(bench_passes >> (8U * i)); out[8 + i] = (uint8_t)(now >> (8U * i)); }
-    out[12] = 'd'; out[13] = 'u'; out[14] = 'b'; out[15] = 1;
+    out[12] = 'd'; out[13] = 'u'; out[14] = 'b'; out[15] = (uint8_t)(2U | (unsigned)bench_mode << 4);
 }
-/* One part per call, and not before the answer to the request has had time to leave:
- * if the part stops the device, the outside has seen that it was asked for. */
-static unsigned bench(uint32_t now)
+/* Every pass of the control task. One part per call. A part asked for from outside starts
+ * 300 ms after the request, so that the answer has left first: if the part stops the
+ * device, the outside has seen that it was asked for. Returns 1 once the panel runs. */
+static unsigned bench(uint32_t now, uint32_t buttons)
 {
-    ++bench_passes;
+    unsigned gap = 300U;
+    if (!bench_passes++) bench_boot = now;
+#if DUBIFY_BENCH_AUTO
+    if (bench_mode == 0) {
+        if (buttons & (1U << DUBIFY_BENCH_KEY)) bench_mode = 2;               /* REC held while switching on: start nothing */
+        else if (now - bench_boot >= 500U) { bench_mode = 1; bench_want |= 15U; bench_at = now - gap; }
+    }
+    if (bench_mode == 1) gap = 100U;
+#else
+    (void)buttons;
+    bench_mode = 2;
+#endif
     unsigned todo = bench_want & ~(unsigned)bench_have;
-    if (todo && now - bench_at >= 300U) {
+    if (todo && now - bench_at >= gap) {
         if (todo & DUBIFY_BENCH_MIX) {
             bench_step = 1;
 #ifndef FM1_HOST_TEST
@@ -57,14 +70,16 @@ static unsigned bench(uint32_t now)
             bench_step = 5; dubify_ready = 1; bench_have |= DUBIFY_BENCH_AUDIO; bench_step = 6;
         } else if ((todo & DUBIFY_BENCH_CONTROL) && (bench_have & DUBIFY_BENCH_INIT)) {
             bench_step = 7; bench_have |= DUBIFY_BENCH_CONTROL;
+#if DUBIFY_BENCH_BUILD
         } else if (todo & DUBIFY_BENCH_DIVIDE) {
             volatile float zero = 0.0f, one = 0.975f, result;
             bench_step = 9; result = one / zero; (void)result; bench_have |= DUBIFY_BENCH_DIVIDE; bench_step = 10;
-        } else bench_want = bench_have;                  /* asked for before its turn: forgotten */
+#endif
+        } else bench_want = bench_have;                  /* asked for before its turn, or not in this build: forgotten */
         bench_at = now;
     }
     if (bench_have & DUBIFY_BENCH_CONTROL) return 1;
-    fm1_led_set(12, (now >> 8) & 1U);                    /* PLAY blinks: alive, waiting */
+    if (bench_mode == 2) fm1_led_set(12, (now >> 8) & 1U);   /* PLAY blinks: alive, waiting to be told */
     return 0;
 }
 #endif
@@ -73,7 +88,12 @@ void groove_screen_init(void)
     fm1_controls_init();
     for (unsigned key = 0; key < 41; ++key) fm1_led_set(key, 0);
     fm1_screen_init();
-#ifndef DUBIFY_BENCH
+#ifdef DUBIFY_BENCH
+    /* nothing of dubify yet: it starts in parts from the control task (bench.h) */
+    dubify_ready = 0;
+    bench_want = bench_have = bench_step = bench_mode = 0;
+    bench_at = bench_passes = bench_boot = 0;
+#else
     dubify_init();
 #endif
 }
@@ -83,7 +103,7 @@ void groove_screen_control(void)
     fm1_controls_read(&controls);
     (void)groove_master_update(controls.knob);       /* the MASTER knob stays the output level */
 #ifdef DUBIFY_BENCH
-    if (!bench(fm1_millis())) return;
+    if (!bench(fm1_millis(), controls.buttons)) return;
     if (bench_step == 7) bench_step = 8;             /* the first pass of the panel is about to run */
 #endif
     struct groove_view view = {0};

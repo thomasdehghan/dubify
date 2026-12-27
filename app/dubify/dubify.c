@@ -390,7 +390,7 @@ void dubify_init(void)
     ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
     (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
 #ifndef DUBIFY_BENCH
-    dubify_ready = 1;
+    dubify_ready = 1;                                             /* on the FM-1 the start in parts sets this (bench.h) */
 #endif
 }
 

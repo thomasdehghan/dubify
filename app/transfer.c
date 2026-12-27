@@ -111,7 +111,7 @@ static int command(unsigned cmd, const uint8_t *data, unsigned n, uint8_t *out, 
         *count = 7; return 0;
     }
 #ifdef DUBIFY_BENCH
-    if (cmd == 40 && n <= 1) {          /* dubify on the bench: read its state, or (one byte) start parts */
+    if (cmd == 40 && n <= 1) {          /* how dubify started (dubify/bench.h): read it, or (one byte) start parts */
         if (n) dubify_bench_arm(data[0]);
         dubify_bench_report(out);
         *count = 16; return 0;
