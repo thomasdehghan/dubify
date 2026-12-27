@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1 (beta, untested on hardware)
+## 0.1 (beta)
 - The desk: three kills, ONLY keys, sweep filter, Big Knob, phaser.
 - The echo: tape echo with tap tempo and note values, THROW, PUSH, HOLD, CUT.
 - The spring, and CRASH.
@@ -49,3 +49,17 @@
   - Tap tempo takes all the taps of a run, first to last.
 - PLAY cannot start the phone: the Bluetooth library of FM1 Open carries the music profile only, no remote
   control (AVRCP). PLAY stays the sequencer's start and stop, with MIDI clock.
+- The new sound on a real FM-1 (27 Dec 2026). Three builds with it never started: black screen, no USB.
+  The cause was one float division. The limiter's gain was written "above the threshold: threshold divided
+  by the level, otherwise 1"; the JieLi compiler computes the division first and picks afterwards, and at
+  the first sample the level is 0. A computer and the simulator turn that into infinity and drop it, so
+  every test passed; the FM-1's floating-point unit stops the device.
+  - Every division in the sound code has a divisor that cannot be zero whatever the conditions around it
+    say, with a note saying why (`tests/dubify/divisions.py` checks that none is missing), and the tests
+    on the computer run with floating-point traps on.
+  - dubify starts in parts (audio interrupt, set-up, sound core, panel), by itself, about a second after
+    power-on. Before that the FM-1 is up without it and reachable over USB.
+  - **REC held while switching on: dubify does not start.** PLAY blinks, the FM-1 waits, and the install
+    page can write another version. Tried on the device.
+  - The firmware always has the same size and the sound engine always sits at the same place in RAM
+    (`LAYOUT`, `RAMLAYOUT`); a build that moves either is not offered for installation.

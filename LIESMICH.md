@@ -8,10 +8,9 @@ dem Bildschirm zeigt alles. Solange dubify aufgespielt ist, ersetzt es die Groov
 
 ![der Bildschirm](docs/dubify/screen.png)
 
-> **Stand: 0.1, Beta. Läuft auf einem echten FM-1 (Bild und Klang), dort noch nicht durchgetestet.**
-> Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK. Sie lässt
-> sich auf einem echten FM-1 installieren und startet dort. Klang, Bildschirm und Bedienung sind bisher
-> nur im Simulator von M-VAVE auf dem Rechner geprüft. Lies
+> **Stand: 0.1, Beta. Läuft auf einem echten FM-1 (Bild, Klang, Musik über Bluetooth), dort noch nicht
+> durchgetestet.** Die Firmware baut mit der offiziellen Toolchain und besteht die Speicherprüfungen des SDK.
+> Sie läuft auf einem FM-1. Was dort im Einzelnen geprüft ist und was nur im Simulator von M-VAVE: Lies
 > [docs/dubify/STATUS.md](docs/dubify/STATUS.md), bevor du etwas aufspielst.
 
 English: [README.md](README.md)
@@ -117,7 +116,9 @@ Bauprotokoll) liegen im [Zweig `ci`](../../tree/ci).
 Vor jedem Firmware-Wechsel: die eigene Arbeit mit der jetzigen Firmware sichern. Eine andere Firmware
 kann sie womöglich nicht lesen und überschreibt sie vielleicht. Zurück geht es so:
 [The Firmware Hub](https://thefirmwarehub.com/#official) spielt die Originalfirmware V15 auf. Startet das
-FM-1 nicht mehr, beim Einschalten OCT- gedrückt halten, dann wartet es auf ein Update. Wer von SLOOP
+FM-1 mit einer dubify-Version nicht richtig, beim Einschalten REC gedrückt halten: dubify bleibt dann aus,
+PLAY blinkt, und die Installationsseite kann eine andere Version aufspielen. (OCT- beim Einschalten ist der
+Rettungsmodus des Startladers von SLOOP und Felucca, nicht von dubify.) Wer von SLOOP
 oder Felucca kommt, muss erst zurück zur Originalfirmware: beide lehnen Pakete auf Basis von FM1 Open ab
 (siehe [docs/dubify/STATUS.md](docs/dubify/STATUS.md)).
 

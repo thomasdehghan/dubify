@@ -84,14 +84,15 @@ the names and drawings are dubify's own.
 
 ## Install
 
-There is no release yet, because it has not been tested through on an FM-1. Every push is built on GitHub; the
+There is no release yet, because it has not been tested through on an FM-1: one FM-1 runs it. Every push is built on GitHub; the
 results (`dubify.fwsc`, an install page for Chrome or Edge over USB, the build log) are on the
 [`ci` branch](../../tree/ci).
 
 Before you install any firmware: back up your work with the firmware you have now. A different firmware
 may not read it and may overwrite it. To get back: [The Firmware Hub](https://thefirmwarehub.com/#official)
-installs the original V15; if the FM-1 does not start, hold OCT- while switching it on and it waits
-for an update. Coming from SLOOP or Felucca, go back to the original firmware first: they refuse
+installs the original V15. If a dubify version does not start or misbehaves, hold REC while switching
+the FM-1 on: dubify then stays off, PLAY blinks, and the install page can write another version. (Holding
+OCT- at power-on is the rescue mode of the SLOOP and Felucca boot loader, not of dubify.) Coming from SLOOP or Felucca, go back to the original firmware first: they refuse
 FM1 Open packages (see [docs/dubify/STATUS.md](docs/dubify/STATUS.md)).
 
 Install page: <https://thomasdehghan.github.io/dubify/dubify-install.html>

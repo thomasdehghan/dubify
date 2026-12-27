@@ -21,6 +21,14 @@
 - **The screen** follows the distance from the centre without a table; the result is identical, pixel
   for pixel, to the table it replaced.
 
+- **Starting, and not starting** (27 Dec 2026, on the device): dubify starts by itself about a second
+  after power-on, after an update and after switching off and on. With REC held while switching on it
+  stays off, PLAY blinks, and the FM-1 is reachable over USB. Over more than half an hour with music from
+  a phone and the desk in use, one audio block of 2.9 ms was dropped.
+- **Three builds that never started, and why** (27 Dec 2026): see the changelog. A float division by zero
+  stops an FM-1; nothing on a computer shows it unless floating-point traps are switched on, which the
+  tests now do.
+
 ## Not tested yet on the FM-1
 One FM-1 runs it. Open points, most likely first:
 
