@@ -4,15 +4,16 @@
 # without taking the firmware from step 1 with it.
 #
 # Where a build goes (the ci branch, which GitHub Pages serves):
-#   branch stable -> /        the version that has been confirmed on a real FM-1
-#   branch main   -> /next/   the newest version, to be tried on an FM-1 before it is promoted
-# A build replaces its own place and leaves the other one alone. A version is promoted by
+#   branch stable   -> /             the version that has been confirmed on a real FM-1
+#   branch main     -> /next/        the newest version, to be tried on an FM-1 before it is promoted
+#   branch lab/NAME -> /lab/NAME/    a bench build that changes one thing, for finding a fault
+# A build replaces its own place and leaves the others alone. A version is promoted by
 # moving the stable branch to its commit: git push -f origin <commit>:stable
 name: firmware
 on:
   workflow_dispatch:
   push:
-    branches: [main, stable]
+    branches: [main, stable, 'lab/**']
     tags: ['v*']
 permissions:
   contents: write
@@ -109,6 +110,20 @@ jobs:
           "package: $($fw.FullName)  $($fw.Length) bytes  sha256 $((Get-FileHash $fw.FullName -Algorithm SHA256).Hash)" | Tee-Object -FilePath out\firmware.log -Append
           Copy-Item $fw.FullName out\dubify-test.fwsc
           Copy-Item build\dx7\firmware-report.json out
+      - name: The settings area stays where it is
+        # The firmware's size decides where the settings area starts in flash and how big it
+        # is. LAYOUT names the one arrangement dubify keeps; a build that leaves it fails.
+        id: layout
+        if: hashFiles('LAYOUT') != ''
+        shell: pwsh
+        run: |
+          $want = (Get-Content LAYOUT -Raw).Trim()
+          $line = Select-String -Path out\firmware.log -Pattern 'Offline package fits 1 MiB: (image \d+, VM \d+)' | Select-Object -Last 1
+          if (!$line) { throw 'The build log has no layout line.' }
+          $have = $line.Matches[0].Groups[1].Value
+          "wanted: $want"
+          "built:  $have"
+          if ($have -ne $want) { throw "The firmware's size class changed ($have instead of $want). Adjust DUBIFY_BALLAST in app/dubify/desk.c." }
       - name: What runs from memory and what from flash
         # The audio interrupt and everything it calls must sit in RAM (flash cannot be read
         # while a sector is written). These lists make that checkable for every build, and
@@ -162,15 +177,16 @@ jobs:
           path: |
             out/**
       - name: Results on the ci branch
-        if: always() && (github.ref_name == 'stable' || github.ref_name == 'main')
+        if: always() && (github.ref_name == 'stable' || github.ref_name == 'main' || startsWith(github.ref_name, 'lab/'))
         shell: pwsh
         run: |
           if (!(Test-Path out)) { New-Item -ItemType Directory -Force out | Out-Null }
           "commit ${{ github.sha }}" | Out-File out\commit.txt -Encoding utf8
-          $stable = '${{ github.ref_name }}' -eq 'stable'
-          $built = '${{ steps.package.outcome }}' -eq 'success'
+          $branch = '${{ github.ref_name }}'
+          $stable = $branch -eq 'stable'
+          $built = '${{ steps.package.outcome }}' -eq 'success' -and '${{ steps.layout.outcome }}' -ne 'failure'
           # the confirmed version is only ever replaced by a complete build
-          $place = if (!$stable) { 'next' } elseif ($built) { '' } else { 'stable-failed' }
+          $place = if ($branch.StartsWith('lab/')) { $branch } elseif (!$stable) { 'next' } elseif ($built) { '' } else { 'stable-failed' }
           $tmp = Join-Path $env:RUNNER_TEMP 'ci'
           git fetch -q origin '+refs/heads/ci:refs/remotes/origin/ci'
           git worktree add --detach $tmp | Out-Null
@@ -181,8 +197,15 @@ jobs:
           if ($LASTEXITCODE -eq 0) { git checkout -q refs/remotes/origin/ci -- . }
           if ($place) {
             if (Test-Path $place) { Remove-Item $place -Recurse -Force }
-            New-Item -ItemType Directory $place | Out-Null
+            New-Item -ItemType Directory -Force $place | Out-Null
             Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') $place -Recurse -Force
+            if (!$built) {
+              Get-ChildItem $place -File | Where-Object { $_.Extension -in '.fwsc', '.html' } | Remove-Item -Force
+              'incomplete build: installer and package withheld'
+            }
+            if ($place.StartsWith('lab/')) {
+              'A bench build of dubify: it changes one thing against another version, to find a fault. Not a release. Install it only if you were asked to.' | Out-File (Join-Path $place 'READ-ME-FIRST.txt') -Encoding utf8
+            }
             # While HOLD exists in the repository, the newest version is built and its logs are
             # published, but nothing that could be installed: see HOLD for the reason.
             if ($place -eq 'next' -and (Test-Path (Join-Path $env:GITHUB_WORKSPACE 'HOLD'))) {
@@ -191,7 +214,7 @@ jobs:
               'HOLD: installer and package withheld from /next'
             }
           } else {
-            Get-ChildItem -Force | Where-Object { $_.Name -notin '.git', 'next', 'stable-failed' } | Remove-Item -Recurse -Force
+            Get-ChildItem -Force | Where-Object { $_.Name -notin '.git', 'next', 'lab', 'stable-failed' } | Remove-Item -Recurse -Force
             Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') . -Recurse -Force
           }
           "published to /$place"

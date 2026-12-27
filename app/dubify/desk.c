@@ -50,6 +50,20 @@ static const kept keep[] __attribute__((used)) = {
     (kept)fm1_ble_get_status, (kept)fm1_ble_get_device,
     (kept)groove_tuning_capture, (kept)groove_tuning_apply, (kept)groove_project_apply_edit,
 };
+#ifndef FM1_HOST_TEST
+/* Ballast: bytes that do nothing, so that every version of dubify has the same size class.
+ *
+ * The packager rounds the firmware up to 4 KB and gives the settings area whatever lies
+ * between the firmware and a fixed end. A version that crosses a 4 KB step therefore moves
+ * and resizes the settings area on a device that already holds settings. On 27 Dec 2026 a
+ * version that did so (10 sectors became 9) never started on a real FM-1.
+ *
+ * With the ballast the firmware is always 471040 bytes and the settings area 32768 bytes,
+ * the arrangement of M-VAVE's own builds. The build fails if it is not (file LAYOUT).
+ * When the code grows, take the same number of bytes away here. */
+#define DUBIFY_BALLAST 5600
+static const uint8_t ballast[DUBIFY_BALLAST] __attribute__((used)) = { 0xdb };
+#endif
 #ifdef FM1_HOST_TEST
 /* The browser simulator asks the groovebox pages about themselves. There are none. */
 struct web_target { int32_t x, y, w, h, action, index, owner, raw; char label[16], value[16]; };
