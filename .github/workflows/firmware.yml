@@ -156,7 +156,7 @@ jobs:
                   $to = $from + [Convert]::ToUInt32($hit.Matches[0].Groups[2].Value, 16)
                   "==== $name $('{0:x}' -f $from) .. $('{0:x}' -f $to)" | Out-File $panel -Append -Encoding ascii
                   & $objdump -D -mattr=+fprev1 "-start-address=0x$('{0:x}' -f $from)" "-stop-address=0x$('{0:x}' -f $to)" $elf 2>&1 | Out-File $panel -Append -Encoding ascii
-                } else { "==== $name: not in the symbol table" | Out-File $panel -Append -Encoding ascii }
+                } else { "==== ${name} is not in the symbol table" | Out-File $panel -Append -Encoding ascii }
               }
             } else { 'no llvm-objdump in this toolchain' }
           }
