@@ -711,7 +711,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
  * a version in which one more number in a table had moved them by four bytes never
  * started. When this file's code or constants grow or shrink, change the two numbers
  * here by the same amount the other way; the build says by how much. */
-#define DUB_PAD_CODE   24       /* in two-byte steps (one nop each) */
+#define DUB_PAD_CODE   14       /* in two-byte steps (one nop each) */
 #define DUB_PAD_CONST  176      /* bytes */
 static const unsigned char pad_const[DUB_PAD_CONST] __attribute__((used)) = { 0xdb };
 #define NOP1 __asm__ volatile("nop");
