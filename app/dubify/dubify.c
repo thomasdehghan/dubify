@@ -26,7 +26,7 @@ enum { B_OCT_DOWN, B_OCT_UP, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B
 enum { E_SELECT = 0, E_ALGORITHM = 1, E_KNOB1 = 2, E_PRESETS = 6 };
 enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
        V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_GRIT,
-       V_LTONE, V_BTONE, V_DRIFT, V_DENSITY, V_SWING, V_KICK, V_LKICK, V_LBASS, V_LLEAD, V_NONE, V_COUNT };
+       V_LTONE, V_BTONE, V_DRIFT, V_DENSITY, V_SWING, V_LHATS, V_LKICK, V_LBASS, V_LLEAD, V_NONE, V_COUNT };
 enum { HIST = 1024, PAGES = 5 };
 enum { TAP_MS = 350 };      /* a kill or HOLD key let go sooner than this stays on; held longer, it springs back */
 
@@ -60,11 +60,11 @@ static const char *const v_name[V_COUNT] = {
     "ECHO SEND", DESK("ECHO TIME"), "FEEDBACK", "SPRING SEND", "ECHO TONE", DESK("ECHO WOBBLE"), "ECHO LEVEL", "ECHO TO SPRING",
     "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", DESK("PITCH"), DESK("RATE"), DESK("DEPTH"), DESK("MACHINE LEVEL"),
     DESK("MACHINE ECHO"), DESK("MACHINE SPRING"), DESK("MUSIC LEVEL"), "DRIVE", DESK("HISS"), DESK("ECHO DRIVE"),
-    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK LEVEL", "BASS LEVEL", "LEAD LEVEL", "" };
+    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "HATS LEVEL", "KICK LEVEL", "BASS LEVEL", "LEAD LEVEL", "" };
 static const char *const v_short[V_COUNT] = {
     "ECHO SEND", DESK("ECHO TIME"), "FEEDBACK", "SPRING SEND", "TONE", DESK("WOBBLE"), "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
     "PHASER DEPTH", DESK("PITCH"), DESK("RATE"), DESK("DEPTH"), "LEVEL", DESK("MACHINE ECHO"), DESK("MACHINE SPRING"), DESK("MUSIC LEVEL"), "DRIVE", DESK("HISS"), DESK("ECHO DRIVE"),
-    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK", "BASS", "LEAD", 0 };
+    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "HATS", "KICK", "BASS", "LEAD", 0 };
 #undef DESK
 static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
 #if DUBIFY_TECHNO
@@ -72,7 +72,7 @@ static const uint8_t page_value[PAGES][4] = {
     { V_LTONE, V_BTONE, V_DSEND, V_DREV },         /* HOME: perform */
     { V_FEEDBACK, V_TONE, V_ELEVEL, V_E2R },       /* FX: echo */
     { V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER },     /* ENV: spring */
-    { V_DRIFT, V_DENSITY, V_SWING, V_KICK },       /* LFO: move */
+    { V_DRIFT, V_DENSITY, V_SWING, V_LHATS },      /* LFO: move */
     { V_LKICK, V_LBASS, V_LLEAD, V_DRIVE },        /* EDIT: mix */
 };
 static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MOVE", "MIX" };
@@ -232,7 +232,7 @@ static void apply(unsigned v)
 #if DUBIFY_TECHNO                                  /* these move what the room has set; nothing to move before there is one */
     case V_LTONE: if (room_loaded) lead_tone((int)((val[v] - 0.5f) * 40.0f)); break;
     case V_BTONE: if (room_loaded) bass_tone((int)((val[v] - 0.5f) * 70.0f)); break;
-    case V_KICK: if (room_loaded) kick_length((int)((val[v] - 0.5f) * 60.0f)); break;
+    case V_LHATS: if (room_loaded) track_level(3, (int)((val[v] - 0.5f) * 60.0f)); break;
     case V_LKICK: case V_LBASS: case V_LLEAD: if (room_loaded) track_level(v - V_LKICK, (int)((val[v] - 0.5f) * 60.0f)); break;
     case V_DENSITY: {
         unsigned level = 1U + (unsigned)(val[v] * 7.0f + 0.5f);
@@ -434,7 +434,7 @@ void dubify_init(void)
         [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
         [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f,
 #if DUBIFY_TECHNO
-        [V_ELEVEL] = 0.85f, [V_LTONE] = 0.5f, [V_BTONE] = 0.5f, [V_KICK] = 0.5f, [V_LKICK] = 0.5f, [V_LBASS] = 0.5f, [V_LLEAD] = 0.5f,
+        [V_ELEVEL] = 0.85f, [V_LTONE] = 0.5f, [V_BTONE] = 0.5f, [V_LHATS] = 0.5f, [V_LKICK] = 0.5f, [V_LBASS] = 0.5f, [V_LLEAD] = 0.5f,
         [V_DENSITY] = 1.0f, [V_DRIFT] = 0.35f,
 #endif
     };
@@ -455,7 +455,7 @@ void dubify_init(void)
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
 #if DUBIFY_TECHNO                                  /* the room is loaded by the panel's first passes, once the engine is up */
-    room = STUDIO_HOME; room_loaded = 0; load_at = 0; muted = 0; auto_on = 0; stage = 0; bar_count = 0; track_down = 0; break_on = 0; density = 8;
+    room = room_want = STUDIO_HOME; room_pending = 0; was_playing = 0; room_loaded = 0; load_at = 0; muted = 0; auto_on = 0; stage = 0; bar_count = 0; track_down = 0; break_on = 0; density = 8;
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
     ui.skin = STUDIO_HOME;
 #else
@@ -559,8 +559,10 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     if (c->encoders[E_ALGORITHM]) {
         release_all(now);
 #if DUBIFY_TECHNO
-        choose_studio((unsigned)((int)room + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
-        say(groove_factory_name(room), UI_WORD_HIT, now);
+        room_want = (uint8_t)((unsigned)((int)room_want + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
+        say(groove_factory_name(room_want), UI_WORD_HIT, now);
+        if (playing) room_pending = 1;                              /* on the next bar line (techno_run) */
+        else choose_studio(room_want);
 #else
         choose_studio((unsigned)((int)studio + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
         say(studios[studio].name, UI_WORD_HIT, now);

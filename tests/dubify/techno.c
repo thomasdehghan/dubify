@@ -173,7 +173,10 @@ int main(void)
     check("SEQ again: by hand, SEQ dark", !button(P_SEQ));
 
     /* ---- the rooms */
-    turn(ALGORITHM, 1); run(200);
+    turn(ALGORITHM, 1); run(40);
+    name(title);
+    check("ALGORITHM while playing: the room waits for the bar line", !strcmp(title, "JUNGLE"));
+    run(800);
     name(title);
     check("ALGORITHM: the next room, LISBOA, at its own tempo, still playing", !strcmp(title, "LISBOA") && tempo() == 138 && playing());
     (void)groove_fm_copy(T_LEAD, patch2, &fc);

@@ -17,10 +17,14 @@
  *   ALGORITHM          the room.   PRESETS  the tempo.   OCT-/OCT+  the lead an octave down or up.
  *   SEQ                AUTO: the machine arranges by itself, a change every eight bars.
  *   knobs              PERFORM: lead tone, bass tone, echo send, spring send.
- *                      MOVE: drift (tone moving by itself), density, swing, kick length.
- *                      MIX: kick, bass and lead level, drive. */
+ *                      MOVE: drift (tone moving by itself), density, swing, hats level.
+ *                      MIX: kick, bass and lead level, drive.
+ *
+ * It calls nothing of the engine that the desk's firmware does not already carry in RAM,
+ * so the engine stays where it is in the firmware confirmed on a real FM-1 (RAMLAYOUT). */
 #include "../instrument.h"
 const uint8_t *groove_factory_desk(unsigned index);
+static void choose_studio(unsigned i);
 
 enum { T_KICK, T_BASS, T_HATS, T_PERC, T_LEAD, T_DRONE, T_TICK, T_AIR, TRACKS };
 enum { K_BREAK, K_SHIFT, K_MUTATE, K_RESET, K_RISE, K_BOOM };
@@ -32,8 +36,8 @@ static const uint8_t stages[16] = { 0x21, 0x25, 0x27, 0x0f, 0x1f, 0x5f, 0xdf, 0x
 static char track_say[10];
 static uint32_t load_at, drift_at, rng;
 static uint16_t bar_count, track_since[TRACKS];
-static uint8_t room, room_loaded, muted, track_down, track_was, auto_on, stage, last_bar, break_on, density;
-static int8_t lead_oct, tone_now, bass_now, kick_now, level_now[3];
+static uint8_t room, room_want, room_pending, room_loaded, was_playing, muted, track_down, track_was, auto_on, stage, last_bar, break_on, density;
+static int8_t lead_oct, tone_now, bass_now, level_now[4];
 
 static unsigned rnd(void) { rng = rng * 1664525U + 1013904223U; return rng >> 16; }
 static void mutes_read(void)
@@ -64,12 +68,8 @@ static void bass_tone(int target)
 }
 static void track_level(unsigned which, int target)
 {
-    static const uint8_t track[3] = { T_KICK, T_BASS, T_LEAD };
+    static const uint8_t track[4] = { T_KICK, T_BASS, T_LEAD, T_HATS };
     if (target != level_now[which]) { groove_control_edit(track[which], 0, target - level_now[which], 0); level_now[which] = (int8_t)target; }
-}
-static void kick_length(int target)
-{
-    if (target != kick_now) { groove_tone_edit(T_KICK, 0, 2, target - kick_now); kick_now = (int8_t)target; }   /* the bass drum's decay */
 }
 /* DENSITY: hats, percussion and tick thinned out by chance, eighth by eighth. The room's own
  * pattern is taken afresh each time, so nothing is lost by turning it down and up again. */
@@ -143,19 +143,17 @@ static void lead_edit(unsigned what)
 static void load_room(unsigned i, uint32_t now)
 {
     static const uint8_t set[7] = { V_FEEDBACK, V_TONE, V_WOW, V_E2R, V_RDECAY, V_RLEVEL, V_GRIT };
-    static const uint8_t middle[6] = { V_LTONE, V_BTONE, V_KICK, V_LKICK, V_LBASS, V_LLEAD };
+    static const uint8_t middle[6] = { V_LTONE, V_BTONE, V_LHATS, V_LKICK, V_LBASS, V_LLEAD };
     const uint8_t *desk = groove_factory_desk(i);
     room = (uint8_t)i; ui.skin = (uint8_t)i;
-    groove_sequence_keep_transport(0);                              /* a room comes in without the music stopping */
-    int failed = groove_factory_load(i);
-    groove_sequence_keep_transport(1);
-    if (failed) return;
-    room_loaded = 1;
+    if (groove_factory_load(i)) return;
+    if (was_playing) { const uint8_t go = 0xfb; (void)groove_midi_local(&go, 1); }     /* a new project stops the sequencer: on again */
+    room_loaded = 1; room_want = (uint8_t)i;
     for (unsigned k = 0; k < sizeof set; ++k) { val[set[k]] = (float)desk[k + 1U] * 0.01f; apply(set[k]); }
     division = desk[0]; synced = 1;
     for (unsigned k = 0; k < sizeof middle; ++k) val[middle[k]] = 0.5f;
-    tone_now = bass_now = kick_now = lead_oct = 0;
-    level_now[0] = level_now[1] = level_now[2] = 0;
+    tone_now = bass_now = lead_oct = 0;
+    level_now[0] = level_now[1] = level_now[2] = level_now[3] = 0;
     val[V_DENSITY] = 1.0f; density = 8;
     val[V_SWING] = (float)groove_sequence_setting(0) * 0.02f;
     mutes_read();
@@ -169,9 +167,16 @@ static void techno_run(unsigned playing, uint32_t now)
     struct groove_view v;
     groove_get_view(T_KICK, 0, &v);
     unsigned bar = v.play_step >> 4;
+    was_playing = (uint8_t)(playing != 0);
     if (!playing) { bar_count = 0; last_bar = (uint8_t)bar; return; }
     if (bar != last_bar) {
         last_bar = (uint8_t)bar; ++bar_count;
+        if (room_pending) {                                         /* a room asked for while playing comes in on the bar line */
+            room_pending = 0;
+            choose_studio(room_want);
+            last_bar = 0;
+            return;
+        }
         if (auto_on && !(bar_count & 7U)) {
             stage = (uint8_t)(stage >= 15 ? 2 : stage + 1);       /* round again from the first full groove */
             tracks_set(stages[stage]);

@@ -11,7 +11,7 @@ Klangerzeugung des FM-1 selbst. Sechzehn Räume, jeder ein kompletter Groove aus
 
 | Was | Wo |
 | --- | --- |
-| Raum wählen | ALGORITHM |
+| Raum wählen | ALGORITHM (läuft die Musik, kommt der Raum auf dem nächsten Taktanfang) |
 | Start, Stopp | PLAY |
 | Tempo | PRESETS (oder TAP TEMPO, schwarze Taste 5) |
 | Spuren ein und aus | weiße Tasten 9 bis 16: KICK, BASS, HATS, PERC, LEAD, DRONE, TICK, AIR. Tippen bleibt, Halten federt zurück. Leuchtet = spielt. |
@@ -33,7 +33,7 @@ Regler 1 bis 4 je Seite:
 | HOME (PERFORM) | Lead-Klang | Bass-Klang | Echo Send | Federhall Send |
 | FX (ECHO) | Feedback | Echo-Klang | Echo-Pegel | Echo in den Hall |
 | ENV (SPRING) | Hall-Länge | Hall-Klang | Hall-Pegel | Phaser-Tiefe |
-| LFO (MOVE) | Drift (Klang wandert von selbst) | Dichte | Swing | Kick-Länge |
+| LFO (MOVE) | Drift (Klang wandert von selbst) | Dichte | Swing | Hats-Pegel |
 | EDIT (MIX) | Kick-Pegel | Bass-Pegel | Lead-Pegel | Drive |
 
 ## Die Räume
