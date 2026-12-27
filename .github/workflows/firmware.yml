@@ -183,6 +183,13 @@ jobs:
             if (Test-Path $place) { Remove-Item $place -Recurse -Force }
             New-Item -ItemType Directory $place | Out-Null
             Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') $place -Recurse -Force
+            # While HOLD exists in the repository, the newest version is built and its logs are
+            # published, but nothing that could be installed: see HOLD for the reason.
+            if ($place -eq 'next' -and (Test-Path (Join-Path $env:GITHUB_WORKSPACE 'HOLD'))) {
+              Get-ChildItem $place -File | Where-Object { $_.Extension -in '.fwsc', '.html' } | Remove-Item -Force
+              Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'HOLD') (Join-Path $place 'HOLD.txt')
+              'HOLD: installer and package withheld from /next'
+            }
           } else {
             Get-ChildItem -Force | Where-Object { $_.Name -notin '.git', 'next', 'stable-failed' } | Remove-Item -Recurse -Force
             Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'out\*') . -Recurse -Force
