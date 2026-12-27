@@ -3,6 +3,7 @@
 #include "tuning_hook.h"
 #include "fm_patch.h"
 #include "fm1_engine_control.h"
+#include "dubify/bench.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -109,6 +110,13 @@ static int command(unsigned cmd, const uint8_t *data, unsigned n, uint8_t *out, 
         put32(out + 3, GROOVE_SAMPLE_BYTES - 4096);
         *count = 7; return 0;
     }
+#ifdef DUBIFY_BENCH
+    if (cmd == 40 && n <= 1) {          /* dubify on the bench: read its state, or (one byte) start parts */
+        if (n) dubify_bench_arm(data[0]);
+        dubify_bench_report(out);
+        *count = 16; return 0;
+    }
+#endif
     if (cmd == 20 && !n) {
         put32(out, groove_master_state());
         *count = 4; return 0;

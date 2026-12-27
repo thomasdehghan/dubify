@@ -15,6 +15,7 @@
  * PLAY: the engine's sequencer and MIDI clock.
  * OCT-/OCT+: the studio's first and second bank of eight sounds. */
 #include "dubify.h"
+#include "bench.h"
 #include "ui.h"
 #include <string.h>
 
@@ -166,7 +167,8 @@ static void set_time(float seconds)
         if (time_seconds() < seconds) lo = val[V_TIME]; else hi = val[V_TIME];
     }
 }
-static void sync_time(void) { if (synced) set_time(60.0f / bpm * beats[division]); }
+/* bpm is 120 from the start and is held between 40 and 200 wherever it is set */
+static void sync_time(void) { if (synced) set_time(60.0f / bpm * beats[division]); }   /* div: bpm is 40 to 200 */
 static void apply(unsigned v)
 {
     dub_t *d = &dubify_dub;
@@ -318,7 +320,7 @@ static void leds(uint32_t keys, unsigned playing, uint32_t now)
 {
     const uint32_t echo_keys = (1U << white[3]) | (1U << white[4]) | (1U << white[5]) | (1U << white[6]);
     uint32_t k = keys & 0x07ffffffU, b;
-    uint32_t beat = (uint32_t)(60000.0f / bpm), phase = (now - tap_at) % beat;
+    uint32_t beat = (uint32_t)(60000.0f / bpm), phase = (now - tap_at) % beat;   /* div: bpm is 40 to 200, beat 300 to 1500 */
     if (clean) k &= ~echo_keys;
     for (int i = 0; i < 3; ++i) if (ui.kill[i]) k |= 1U << white[i];
     if (ui.hold) k |= 1U << white[4];
@@ -387,7 +389,9 @@ void dubify_init(void)
     choose_studio(STUDIO_HOME);
     ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
     (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
+#ifndef DUBIFY_BENCH
     dubify_ready = 1;
+#endif
 }
 
 unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *band, unsigned playing, unsigned tempo)
@@ -504,10 +508,14 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
          * with every tap: two give a rough tempo, eight are within a fraction of a BPM. A
          * tap that comes too early or too late for the run starts a new one. */
         uint32_t gap = now - tap_at;
-        float beat_ms = taps > 1 ? (float)(tap_at - tap_first) / (float)(taps - 1) : (float)gap;
+        /* Divisors here are made so that they cannot be zero whatever the conditions around
+         * them say: the FM-1 divides first and asks afterwards (see the limiter in dub.c). */
+        unsigned spans = taps > 1 ? taps - 1U : 1U;
+        float beat_ms = taps > 1 ? (float)(tap_at - tap_first) / (float)spans : (float)gap;   /* div: spans >= 1 */
         if (taps && gap > 250U && gap < 1600U && (float)gap > 0.6f * beat_ms && (float)gap < 1.6f * beat_ms) {
             ++taps;
-            bpm = 60000.0f * (float)(taps - 1) / (float)(now - tap_first);
+            uint32_t run = now - tap_first;
+            bpm = 60000.0f * (float)(taps - 1) / (float)(run ? run : 1U);                      /* div: at least 1 */
             bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
             synced = 1; sync_time(); apply(V_TIME);
         } else { taps = 1; tap_first = now; }
@@ -544,7 +552,11 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     ui.spring = (uint8_t)(spring > 255.0f ? 255.0f : spring);
     ui.hist_head = (uint16_t)((ui.hist_head + 1U) % HIST);
     hist[ui.hist_head] = (uint8_t)(echo_env > 255.0f ? 255.0f : echo_env);
-    if (last_call && now != last_call) rate_hz += (1000.0f / (float)(now - last_call) - rate_hz) * 0.02f;
+    {
+        uint32_t since = now - last_call;
+        float ms = (float)(since ? since : 1U);
+        if (last_call && since) rate_hz += (1000.0f / ms - rate_hz) * 0.02f;                  /* div: ms >= 1 */
+    }
     last_call = now;
     {
         float seconds = d->e_delay / (float)DUB_FX_SR, per = rate_hz * seconds / 28.0f * 256.0f;   /* a repeat every 28 px */

@@ -3,6 +3,7 @@
 #include "fm1_gpio.h"
 #include "fm1_engine_control.h"
 #include "audio_output.h"
+#include "dubify/bench.h"
 #include <string.h>
 
 #define DMA_ALIGNED __attribute__((aligned(32)))
@@ -89,6 +90,9 @@ int fm1_audio_start(void)
     memset(receive, 0, sizeof receive);
     memset(transmit, 0, sizeof transmit);
     fm1_output_reset();
+#ifdef DUBIFY_BENCH
+    ++mute_depth;       /* on the bench the interrupt renders nothing until it is told to (fm1_audio_resume) */
+#endif
     FM1_ALNK_CON0 = 0; FM1_ALNK_CON1 = 0; FM1_ALNK_CON2 = 0; FM1_ALNK_CON3 = 0;
     FM1_AUDIO_PORT_ROUTE &= ~(3U << 6); /* fixed port C route */
     const uint32_t outputs = (1U << 0) | (1U << 1) | (1U << 2) | (1U << 6);

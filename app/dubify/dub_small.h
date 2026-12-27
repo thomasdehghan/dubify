@@ -15,10 +15,11 @@ static inline float sin_turn(float t)
     y = y * (0.775f + 0.225f * f_abs(y));
     return -y;
 }
-/* tan(x), 0 <= x < 1.5 */
+/* tan(x), 0 <= x < 1.5. Every caller stays well below a quarter turn, where the cosine
+ * is above 0.07; it is held there, so that the divisor cannot be zero for any x. */
 static float tan_rad(float x)
 {
-    float t = x * (1.0f / TWO_PI);
-    return sin_turn(t) / sin_turn(t + 0.25f);
+    float t = x * (1.0f / TWO_PI), c = sin_turn(t + 0.25f);
+    return sin_turn(t) / (c > 0.05f ? c : 0.05f);              /* div: at least 0.05 */
 }
 #endif

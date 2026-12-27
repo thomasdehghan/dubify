@@ -7,41 +7,49 @@ SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c $(ROOT)/app/dubify/dub_setup.c
 
-all: core path clean studios lights show
+all: divisions core path clean studios lights bench show
 
 $(OUT):
 	mkdir -p $(OUT)
+# every division says why its divisor cannot be zero (the FM-1 stops on a division by zero)
+divisions:
+	cd $(ROOT) && python3 tests/dubify/divisions.py
 # the sound core alone: 42 measurements
 core: | $(OUT)
-	$(CC) -O2 -std=gnu11 -Wall -Wextra -I$(ROOT)/app $(CORE) core_tests.c -lm -o $(OUT)/core_tests
+	$(CC) -O2 -std=gnu11 -Wall -Wextra -I$(ROOT)/app $(CORE) core_tests.c fptrap.c -lm -o $(OUT)/core_tests
 	$(OUT)/core_tests
 # the whole firmware app in the official simulator, played by a script: sound and pictures
 show: | $(OUT)
 	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o sim.c -lm -o $(OUT)/sim
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o sim.c fptrap.c -lm -o $(OUT)/sim
 	$(OUT)/sim $(OUT)/frames.rgb $(OUT)/sound.wav
 # the CLEAN switch, in the simulator
 clean: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o clean.c -lm -o $(OUT)/clean
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o clean.c fptrap.c -lm -o $(OUT)/clean
 	$(OUT)/clean
 # the way of the music from the phone to the output, in the simulator
 path: | $(OUT)
 	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o path.c -lm -o $(OUT)/path
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o path.c fptrap.c -lm -o $(OUT)/path
 	$(OUT)/path
 # the sixteen studios, in the simulator
 studios: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o studios.c -lm -o $(OUT)/studios
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o studios.c fptrap.c -lm -o $(OUT)/studios
 	$(OUT)/studios
 # the lights, in the simulator
 lights: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o lights.c -lm -o $(OUT)/lights
+	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator_plain.o lights.c fptrap.c -lm -o $(OUT)/lights
 	$(OUT)/lights
+# the bench build's staged start, in the simulator
+bench: | $(OUT)
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_bench.o
+	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST $(APP) $(OUT)/Simulator_bench.o bench.c fptrap.c -lm -o $(OUT)/bench
+	$(OUT)/bench
 # needs ffmpeg
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all core path clean studios lights show film
+.PHONY: all divisions core path clean studios lights bench show film

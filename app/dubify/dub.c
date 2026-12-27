@@ -52,7 +52,7 @@ static inline float sat(float x)
     if (x > 3.0f) return 1.0f;
     if (x < -3.0f) return -1.0f;
     float x2 = x * x;
-    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);         /* div: at least 27 */
 }
 /* The output limiter. Under the threshold nothing happens to the signal at all: a loud
  * finished track passes sample for sample. Above it the level is turned down, both sides
@@ -74,7 +74,14 @@ static inline void limit(dub_t *d, float l, float r, float *out)
         d->lim_env += (pk - d->lim_env) * LIM_REL;
         if (d->lim_env < 1e-6f) d->lim_env = 0.0f;      /* silence: rest at nothing, not at a vanishing number */
     }
-    float want = d->lim_env > LIM_T ? LIM_T / d->lim_env : 1.0f;
+    /* The gain is LIM_T / level above the threshold and 1 below it. It is written as one
+     * division whose divisor is never under the threshold: the FM-1's compiler divides
+     * first and looks at the condition afterwards, and its floating-point unit stops the
+     * whole device on a division by zero. Written as "level > T ? T / level : 1" this
+     * divided by zero at the first sample of silence, and a version with it never
+     * started (27 Dec 2026). Under the threshold the result is T / T, exactly 1. */
+    float over = d->lim_env > LIM_T ? d->lim_env : LIM_T;
+    float want = LIM_T / over;                                  /* div: over >= LIM_T */
     d->lim_g = want < d->lim_g ? d->lim_g + (want - d->lim_g) * LIM_ATT : want;
     unsigned at = d->lim_pos;
     out[0] = f_clamp(d->lim_l[at] * d->lim_g, -LIM_CEIL, LIM_CEIL);
@@ -88,15 +95,16 @@ static inline float noise(dub_t *d)
     return (float)(int32_t)d->rng * (1.0f / 2147483648.0f);
 }
 /* Coefficient for the plain one-pole y += c * (x - y), corner at hz. */
-static inline float pole(float hz, float rate) { return 1.0f - exp2_fast(-9.0647f * hz / rate); }
+static inline float pole(float hz, float rate) { return 1.0f - exp2_fast(-9.0647f * hz / rate); }   /* div: rate is a sample rate, a constant at every call */
 /* The spring's damping keeps its older coefficient, which with the same plain update puts
  * the corner near half of hz; its decay was tuned that way. */
 static inline float one_pole(float hz, float rate)
 {
-    float g = tan_rad(3.14159265f * hz / rate);
-    return g / (1.0f + g);
+    float g = tan_rad(3.14159265f * hz / rate);                 /* div: rate is a sample rate, a constant at every call */
+    return g / (1.0f + g);                                      /* div: g is a tangent below a quarter turn, not negative: at least 1 */
 }
-static inline float coef_tau(float seconds) { return TT / (seconds + TT); }
+/* seconds below zero count as zero, so that the divisor is at least one control tick */
+static inline float coef_tau(float seconds) { return TT / ((seconds > 0.0f ? seconds : 0.0f) + TT); }   /* div: at least TT */
 
 /* ------------------------------------------------------------ ramps, biquads */
 static inline void ramp_to(dub_ramp *r, float target, int n)
@@ -106,7 +114,7 @@ static inline void ramp_to(dub_ramp *r, float target, int n)
     float diff = target - r->cur;
     r->target = target;
     if (diff < 1e-5f && diff > -1e-5f) { r->cur = target; r->step = 0.0f; }
-    else r->step = diff / (float)n;
+    else r->step = diff / (float)n;                             /* div: n is a block or tick length, a constant above zero at every call */
 }
 static inline float ramp_next(dub_ramp *r) { r->cur += r->step; return r->cur; }
 
@@ -120,8 +128,12 @@ static inline float bq(const dub_bq *c, dub_bqs *s, float x)
 /* ------------------------------------------------------------ oscillators */
 static inline float blep(float t, float dt)
 {
-    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
-    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+    /* dt is the phase step of a sounding voice, two to the power of its pitch and never
+     * zero; w makes that hold whatever is passed, because both divisions may be done
+     * before their conditions are looked at */
+    float w = dt > 1e-9f ? dt : 1e-9f;
+    if (t < dt) { t /= w; return t + t - t * t - 1.0f; }                               /* div: w is at least 1e-9 */
+    if (t > 1.0f - dt) { t = (t - 1.0f) / w; return t * t + t + t + 1.0f; }            /* div: w is at least 1e-9 */
     return 0.0f;
 }
 static inline float osc(unsigned wave, float ph, float inc)
@@ -261,11 +273,11 @@ static void fx_now(dub_t *d, int machine, int variant, int on)
         v->wave = b->wave; v->lfo_shape = b->lfo;
         v->p = log2_fast(b->hz) + shift;
         v->p_end = log2_fast(b->hz_end) + shift;
-        v->p_coef = b->sweep > 0 ? coef_tau(b->sweep / speed) : 1.0f;
+        v->p_coef = b->sweep > 0 ? coef_tau(b->sweep / speed) : 1.0f;     /* div: speed is a power of two, a half to two */
         v->lfo_inc = b->lfo_hz * speed * TT;
         v->lfo_depth = b->lfo_oct * 2.0f * k[DUB_K_DEPTH];
         v->noise = b->noise;
-        if (b->length > 0) { v->oneshot = 1; v->dec = 1.0f - coef_tau(b->length / speed); }
+        if (b->length > 0) { v->oneshot = 1; v->dec = 1.0f - coef_tau(b->length / speed); }   /* div: speed as above */
         v->gain = b->noise > 0.5f ? 0.5f : b->length > 0 ? 0.42f : 0.32f;
         break;
     }
@@ -549,7 +561,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
         float g = tan_rad(3.14159265f * f_clamp(hz, 20.0f, 18000.0f) / DUB_SR);
         d->f_hp = d->f_cur > 0;
         d->f_k = 0.83f;
-        d->f_a1 = 1.0f / (1.0f + g * (g + d->f_k));
+        d->f_a1 = 1.0f / (1.0f + g * (g + d->f_k));             /* div: g and f_k are positive: above 1 */
         d->f_a2 = g * d->f_a1;
         d->f_a3 = g * d->f_a2;
         d->f_mix = mix;
@@ -563,7 +575,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
             float t = d->ph_lfo + 0.25f * (float)c;
             if (t >= 1.0f) t -= 1.0f;
             float g = tan_rad(3.14159265f * 340.0f * exp2_fast(1.3f + 1.3f * sin_turn(t)) / DUB_SR);
-            d->ph_a[c] = (1.0f - g) / (1.0f + g);
+            d->ph_a[c] = (1.0f - g) / (1.0f + g);               /* div: g is a tangent, not negative: at least 1 */
         }
     }
     const float e_lp = pole(1500.0f * exp2_fast(2.6f * p[DUB_P_ECHO_TONE]), DUB_FX_SR);    /* 1.5 .. 9 kHz */
@@ -573,9 +585,9 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
     const float e_makeup = MAKEUP_A + dark * (MAKEUP_B + dark * MAKEUP_C);
     /* echo drive: the tape recorded hotter and played back quieter, so that a throw at an
      * everyday level comes back as loud as it would clean, only thicker */
-    const float e_rec = 1.0f + 2.5f * p[DUB_P_ECHO_DRIVE], e_play = ECHO_RETURN * 0.25f / sat(0.25f * e_rec);
+    const float e_rec = 1.0f + 2.5f * p[DUB_P_ECHO_DRIVE], e_play = ECHO_RETURN * 0.25f / sat(0.25f * e_rec);   /* div: e_rec is 1 to 3.5, its curve value 0.24 to 0.76 */
     const float rt = 0.6f * exp2_fast(2.9f * p[DUB_P_REV_DECAY]);            /* seconds */
-    const float g0 = exp2_fast(-9.966f * 0.040f / rt), g1 = -exp2_fast(-9.966f * 0.048f / rt);
+    const float g0 = exp2_fast(-9.966f * 0.040f / rt), g1 = -exp2_fast(-9.966f * 0.048f / rt);    /* div: rt is at least 0.6 s */
     const float damp = one_pole(3000.0f * exp2_fast(p[DUB_P_REV_TONE]), DUB_FX_SR);
     const float r_out = pole(2200.0f * exp2_fast(1.2f * p[DUB_P_REV_TONE]), DUB_FX_SR);     /* 2.2 .. 5 kHz */
     /* drive: bass and middle pushed into the curve each on their own (so the bass does not
@@ -583,7 +595,7 @@ void dub_process(dub_t *d, const float *in, float *out, int frames)
      * level comes out as loud as it went in. At 0 the music is not touched. */
     d->drv += (p[DUB_P_DRIVE] - d->drv) * 0.2f;
     const int driving = d->drv > 0.002f;
-    const float drive_in = 1.0f + 3.0f * d->drv, drive_out = 0.2f / sat(0.2f * drive_in);
+    const float drive_in = 1.0f + 3.0f * d->drv, drive_out = 0.2f / sat(0.2f * drive_in);      /* div: drive_in is 1 to 4, its curve value 0.2 to 0.7 */
     const float hiss = p[DUB_P_HISS] * 0.012f;
     /* With all three bands in and nothing driven, the music takes the straight way and
      * leaves exactly as it came. The bands sum to the same loudness at every pitch but

@@ -14,8 +14,8 @@ static void design(float hz, dub_bq *lp, dub_bq *hp, dub_bq *ap)
 {
     const float q = 0.70710678f;
     float k = tan_rad(3.14159265f * hz / DUB_SR);
-    float n = 1.0f / (1.0f + k / q + k * k);
-    float a1 = 2.0f * (k * k - 1.0f) * n, a2 = (1.0f - k / q + k * k) * n;
+    float n = 1.0f / (1.0f + k / q + k * k);                    /* div: q is 0.707; k is a tangent, not negative: the sum is at least 1 */
+    float a1 = 2.0f * (k * k - 1.0f) * n, a2 = (1.0f - k / q + k * k) * n;     /* div: q is 0.707 */
     if (lp) { lp->b0 = k * k * n; lp->b1 = 2.0f * lp->b0; lp->b2 = lp->b0; lp->a1 = a1; lp->a2 = a2; }
     if (hp) { hp->b0 = n; hp->b1 = -2.0f * n; hp->b2 = n; hp->a1 = a1; hp->a2 = a2; }
     if (ap) { ap->b0 = a2; ap->b1 = a1; ap->b2 = 1.0f; ap->a1 = a1; ap->a2 = a2; }
