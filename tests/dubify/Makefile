@@ -5,7 +5,7 @@ OUT = $(ROOT)/build/dubify
 INC = -I$(ROOT)/web/engine -I$(ROOT)/web/synth -I$(ROOT)/third_party/synth -I$(ROOT)/sdk/include -I$(ROOT)/app/synth -I$(ROOT)/app
 SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
-CORE = $(ROOT)/app/dubify/dub.c
+CORE = $(ROOT)/app/dubify/dub.c $(ROOT)/app/dubify/dub_setup.c
 
 all: core path clean studios lights show
 

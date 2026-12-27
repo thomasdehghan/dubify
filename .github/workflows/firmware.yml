@@ -143,6 +143,9 @@ jobs:
             if (Test-Path $objdump) {
               & $objdump -D -j .ram0_data $elf | Out-File "out\diag\$prefix-ram.txt" -Encoding ascii
               "objdump exit code $LASTEXITCODE for $prefix"
+              # the same with the floating-point instructions spelled out, if this objdump can
+              & $objdump -D -mattr=+fprev1 -j .ram0_data $elf 2>&1 | Out-File "out\diag\$prefix-ram-fp.txt" -Encoding ascii
+              "objdump with fprev1: exit code $LASTEXITCODE for $prefix"
             } else { 'no llvm-objdump in this toolchain' }
           }
           Dump 'build\dx7\sdk.elf' 'build\dx7\sdk.map' 'this'
@@ -154,6 +157,18 @@ jobs:
           }
           Get-ChildItem out\diag | ForEach-Object { "  $($_.Name)  $($_.Length)" }
           $global:LASTEXITCODE = 0
+      - name: The engine keeps its place in RAM
+        # The closed sound engine's code, tables and work memory have to sit exactly where
+        # they do in the firmware that is confirmed on a real FM-1 (file RAMLAYOUT, written
+        # and checked by tools/ramlayout.py). A build that moves them still publishes its
+        # lists, but nothing that could be installed.
+        id: ram
+        if: always() && hashFiles('RAMLAYOUT') != ''
+        shell: pwsh
+        run: |
+          if (!(Test-Path build\dx7\sdk.map)) { throw 'No link map: the firmware was not built.' }
+          python tools/ramlayout.py check build\dx7\sdk.map RAMLAYOUT | Tee-Object -FilePath out\ramlayout.txt
+          if ($LASTEXITCODE -ne 0) { throw 'The engine is not where it is in the confirmed firmware. Adjust the padding in app/dubify/dub.c and dub.h; the list above says by how much.' }
       - name: Distribution package
         id: package
         continue-on-error: true
@@ -184,7 +199,7 @@ jobs:
           "commit ${{ github.sha }}" | Out-File out\commit.txt -Encoding utf8
           $branch = '${{ github.ref_name }}'
           $stable = $branch -eq 'stable'
-          $built = '${{ steps.package.outcome }}' -eq 'success' -and '${{ steps.layout.outcome }}' -ne 'failure'
+          $built = '${{ steps.package.outcome }}' -eq 'success' -and '${{ steps.layout.outcome }}' -ne 'failure' -and '${{ steps.ram.outcome }}' -ne 'failure'
           # the confirmed version is only ever replaced by a complete build
           $place = if ($branch.StartsWith('lab/')) { $branch } elseif (!$stable) { 'next' } elseif ($built) { '' } else { 'stable-failed' }
           $tmp = Join-Path $env:RUNNER_TEMP 'ci'

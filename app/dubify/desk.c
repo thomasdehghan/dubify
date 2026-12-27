@@ -50,6 +50,11 @@ static const kept keep[] __attribute__((used)) = {
     (kept)fm1_ble_get_status, (kept)fm1_ble_get_device,
     (kept)groove_tuning_capture, (kept)groove_tuning_apply, (kept)groove_project_apply_edit,
 };
+#if !defined(FM1_HOST_TEST) && defined(__GCC_PI32V2__)
+/* The padding in dub.c that pins the engine's place in RAM (see RAMLAYOUT) stays linked. */
+void dub_pad_code(void);
+static const kept keep_pad[] __attribute__((used)) = { (kept)dub_pad_code };
+#endif
 #ifndef FM1_HOST_TEST
 /* Ballast: bytes that do nothing, so that every version of dubify has the same size class.
  *

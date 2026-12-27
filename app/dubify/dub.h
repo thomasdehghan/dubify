@@ -20,8 +20,9 @@
 #define DUB_VOICES    4          /* effect voices */
 #define DUB_REEDS     4          /* reed (melodica-like) voices */
 #define DUB_AP_STAGES 40         /* dispersion stages per spring */
-#define DUB_SPRING_MAX 1024
+#define DUB_SPRING_MAX 960        /* the longer spring is 904 */
 #define DUB_LOOKAHEAD  48         /* the limiter sees 1.1 ms ahead */
+#define DUB_RESERVE    60
 
 enum dub_param {
     DUB_P_DECK_LEVEL,   /* 0..1 */
@@ -135,6 +136,10 @@ typedef struct dub {
     float r_hp, r_olp[2], r_olp2[2];
     /* meters: peaks since the last dub_meters() */
     float meter[DUB_METERS];
+    /* Not used. It keeps this structure, and with it the FM-1's memory behind it, the size
+     * it has in the firmware that is confirmed on a real FM-1 (see RAMLAYOUT). When
+     * fields are added above, take the same number of bytes away here. */
+    uint8_t reserve[DUB_RESERVE];
 } dub_t;
 
 void dub_init(dub_t *d);
