@@ -143,7 +143,11 @@ static const kept keep_pad[] __attribute__((used)) = { (kept)dub_pad_code };
  * With the ballast the firmware is always 471040 bytes and the settings area 32768 bytes,
  * the arrangement of M-VAVE's own builds. The build fails if it is not (file LAYOUT).
  * When the code grows, take the same number of bytes away here. */
+#if DUBIFY_TECHNO
+#define DUBIFY_BALLAST 1600        /* the techno machine's panel and rooms are larger than the desk's */
+#else
 #define DUBIFY_BALLAST 5600
+#endif
 static const uint8_t ballast[DUBIFY_BALLAST] __attribute__((used)) = { 0xdb };
 #endif
 #ifdef FM1_HOST_TEST

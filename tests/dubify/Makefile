@@ -3,11 +3,13 @@
 ROOT = ../..
 OUT = $(ROOT)/build/dubify
 INC = -I$(ROOT)/web/engine -I$(ROOT)/web/synth -I$(ROOT)/third_party/synth -I$(ROOT)/sdk/include -I$(ROOT)/app/synth -I$(ROOT)/app
-SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
+# this branch builds the techno machine; the desk's own tests build the desk (DUBIFY_TECHNO=0)
+TECHNOFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
+SIMFLAGS = $(TECHNOFLAGS) -DDUBIFY_TECHNO=0
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c $(ROOT)/app/dubify/dub_setup.c
 
-all: divisions core path clean studios lights bench start show
+all: divisions core path clean studios lights bench start techno techno-start show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -53,8 +55,23 @@ start: | $(OUT)
 	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=2 -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_start.o
 	$(CC) $(SIMFLAGS) -DDUBIFY_BENCH_TEST=2 $(APP) $(OUT)/Simulator_start.o start.c fptrap.c -lm -o $(OUT)/start
 	$(OUT)/start
+# the techno machine: rooms, tracks, the lead, AUTO, in the simulator
+techno: | $(OUT)
+	$(CC) $(TECHNOFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_techno.o
+	$(CC) $(TECHNOFLAGS) $(APP) $(OUT)/Simulator_techno.o techno.c fptrap.c -lm -o $(OUT)/techno
+	$(OUT)/techno
+# the techno machine starts in parts like the desk, and not at all with REC held at power-on
+techno-start: | $(OUT)
+	$(CC) $(TECHNOFLAGS) -DDUBIFY_BENCH_TEST=2 -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_tstart.o
+	$(CC) $(TECHNOFLAGS) -DDUBIFY_BENCH_TEST=2 $(APP) $(OUT)/Simulator_tstart.o start.c fptrap.c -lm -o $(OUT)/techno-start
+	$(OUT)/techno-start
+# every room, half a minute each, as sound: usage  make -C tests/dubify rooms
+rooms: | $(OUT)
+	$(CC) $(TECHNOFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_techno.o
+	$(CC) $(TECHNOFLAGS) $(APP) $(OUT)/Simulator_techno.o rooms.c fptrap.c -lm -o $(OUT)/rooms
+	$(OUT)/rooms $(OUT)/rooms.wav $(OUT)/rooms.rgb
 # needs ffmpeg
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all divisions core path clean studios lights bench start show film
+.PHONY: all divisions core path clean studios lights bench start techno techno-start rooms show film

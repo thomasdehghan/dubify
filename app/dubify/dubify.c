@@ -25,7 +25,8 @@ volatile uint8_t dubify_ready;
 enum { B_OCT_DOWN, B_OCT_UP, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC };
 enum { E_SELECT = 0, E_ALGORITHM = 1, E_KNOB1 = 2, E_PRESETS = 6 };
 enum { V_DSEND, V_TIME, V_FEEDBACK, V_DREV, V_TONE, V_WOW, V_ELEVEL, V_E2R, V_RDECAY, V_RTONE, V_RLEVEL,
-       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_GRIT, V_NONE, V_COUNT };
+       V_PHASER, V_PITCH, V_RATE, V_DEPTH, V_MLEVEL, V_MSEND, V_MREV, V_DLEVEL, V_DRIVE, V_HISS, V_GRIT,
+       V_LTONE, V_BTONE, V_DRIFT, V_DENSITY, V_SWING, V_KICK, V_LKICK, V_LBASS, V_LLEAD, V_NONE, V_COUNT };
 enum { HIST = 1024, PAGES = 5 };
 enum { TAP_MS = 350 };      /* a kill or HOLD key let go sooner than this stays on; held longer, it springs back */
 
@@ -52,10 +53,23 @@ static const char *const bank_word[16] = { "WHEEOO!", "NEE-NAW!", "WHOOP!", "PEE
 static const char *const v_name[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "ECHO WOBBLE", "ECHO LEVEL", "ECHO TO SPRING",
     "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
-    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE", "" };
+    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE",
+    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK LEVEL", "BASS LEVEL", "LEAD LEVEL", "" };
 static const char *const v_short[V_COUNT] = {
     "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOBBLE", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE", 0 };
+    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE",
+    "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK", "BASS", "LEAD", 0 };
+static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
+#if DUBIFY_TECHNO
+static const uint8_t page_value[PAGES][4] = {
+    { V_LTONE, V_BTONE, V_DSEND, V_DREV },         /* HOME: perform */
+    { V_FEEDBACK, V_TONE, V_ELEVEL, V_E2R },       /* FX: echo */
+    { V_RDECAY, V_RTONE, V_RLEVEL, V_PHASER },     /* ENV: spring */
+    { V_DRIFT, V_DENSITY, V_SWING, V_KICK },       /* LFO: move */
+    { V_LKICK, V_LBASS, V_LLEAD, V_DRIVE },        /* EDIT: mix */
+};
+static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MOVE", "MIX" };
+#else
 static const uint8_t page_value[PAGES][4] = {
     { V_DSEND, V_TIME, V_FEEDBACK, V_DREV },       /* HOME: perform */
     { V_TONE, V_WOW, V_ELEVEL, V_E2R },            /* FX: echo */
@@ -63,14 +77,17 @@ static const uint8_t page_value[PAGES][4] = {
     { V_PITCH, V_RATE, V_DEPTH, V_MLEVEL },        /* LFO: machine */
     { V_MSEND, V_MREV, V_DLEVEL, V_DRIVE },        /* EDIT: mix */
 };
-static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
 static const char *const page_title[PAGES] = { "PERFORM", "ECHO", "SPRING", "MACHINE", "MIX" };
+#endif
 /* The sixteen studios. Each is a way of mixing: how the echo sounds and how long it runs,
  * what the spring does, how hot the echo's tape is recorded, how much it hisses, which
  * machines are on the keys, and how the screen is painted (ui.c, same order). A studio
  * colours the effects and never the music itself: untouched, a track leaves every one of
  * them exactly as it came in. They are dubify's own takes on schools of dub, from the
  * first desks in Kingston to the present; the names are dubify's. Values in percent. */
+#if DUBIFY_TECHNO
+enum { STUDIOS = UI_SKINS, STUDIO_HOME = 0 };
+#else
 enum { STUDIOS = UI_SKINS, STUDIO_HOME = 1 };
 static const struct studio {
     const char *name;
@@ -112,6 +129,7 @@ static const struct studio {
     { "HALFSTEP",  2, 0,    { 42, 50,  5, 15,  60, 40, 60,   40, 40,  3 },
       { M(1), D(0), D(1), D(3), B(9), B(7), S(1), B(0),   D(2), B(8), B(10), B(11), Z(0), B(14), T(0), M(0) } },  /* sub weight, space, a dark room */
 };
+#endif
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
 static const char *const beat_word[5] = { "3/16", "1/4", "3/8", "1/8", "TRIPLET" };
 /* Big Knob: fixed high-pass steps (off, 70 Hz .. 5 kHz), as on the old consoles */
@@ -148,6 +166,10 @@ static void say(const char *word, int kind, uint32_t now)
     ui.word = word; ui.word_kind = (uint8_t)kind; ui.word_age = 0; ui.word_slot = (uint8_t)(ui.word_slot + 1);
     word_until = now + 750U;
 }
+#if DUBIFY_TECHNO
+static void apply(unsigned v);
+#include "techno.inc"
+#endif
 static float time_seconds(void)
 {
     /* 30 ms .. 1.2 s, evenly spaced to the ear: 0.03 * 40^v, without libm */
@@ -198,6 +220,18 @@ static void apply(unsigned v)
     case V_DRIVE: dub_set(d, DUB_P_DRIVE, clean ? 0.0f : val[v]); break;
     case V_HISS: dub_set(d, DUB_P_HISS, val[v]); break;
     case V_GRIT: dub_set(d, DUB_P_ECHO_DRIVE, val[v]); break;
+#if DUBIFY_TECHNO                                  /* these move what the room has set; nothing to move before there is one */
+    case V_LTONE: if (room_loaded) lead_tone((int)((val[v] - 0.5f) * 40.0f)); break;
+    case V_BTONE: if (room_loaded) bass_tone((int)((val[v] - 0.5f) * 70.0f)); break;
+    case V_KICK: if (room_loaded) kick_length((int)((val[v] - 0.5f) * 60.0f)); break;
+    case V_LKICK: case V_LBASS: case V_LLEAD: if (room_loaded) track_level(v - V_LKICK, (int)((val[v] - 0.5f) * 60.0f)); break;
+    case V_DENSITY: {
+        unsigned level = 1U + (unsigned)(val[v] * 7.0f + 0.5f);
+        if (room_loaded && level != density) set_density(level);
+        break;
+    }
+    case V_SWING: if (room_loaded) groove_sequence_setting_edit(0, (int)(val[v] * 50.0f + 0.5f) - (int)groove_sequence_setting(0)); break;
+#endif
     default: break;
     }
 }
@@ -240,6 +274,14 @@ static void apply_kills(uint32_t keys)
         dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : 1.0f);
     }
 }
+#if DUBIFY_TECHNO
+/* ALGORITHM: the room. */
+static void choose_studio(unsigned i)
+{
+    load_room(i, fm1_millis());
+    sync_time(); apply(V_TIME);
+}
+#else
 /* ALGORITHM: the studio. It sets the character and leaves the performance alone: the
  * sends, the levels, the DRIVE knob and the phaser switch stay as they are. */
 static void choose_studio(unsigned i)
@@ -254,6 +296,7 @@ static void choose_studio(unsigned i)
     for (unsigned v = V_PITCH; v <= V_DEPTH; ++v) { val[v] = 0.5f; apply(v); }      /* the machines back to their middles */
     ui.machine = t->name;
 }
+#endif
 /* GLO: CLEAN. One switch takes every effect away: the music passes dry, kills, hold and
  * filter let go, echo and spring fall silent and run empty, the drive is off. Again: the desk is back as
  * the knobs were left. */
@@ -327,9 +370,16 @@ static void leds(uint32_t keys, unsigned playing, uint32_t now)
     if (!clean && ui.feedback > 182 && ((now >> 6) & 1U)) k |= 1U << white[6];
     if (synced) k |= 1U << black[3];
     if (phase < 90U) k |= 1U << black[4];
+#if DUBIFY_TECHNO                                  /* a lit track key is a track that plays; SEQ: AUTO; OCT: where the lead is */
+    for (unsigned t = 0; t < TRACKS; ++t) if (!(((unsigned)muted >> t) & 1U)) k |= 1U << white[8 + t];
+    b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)auto_on << B_SEQ) | ((uint32_t)clean << B_GLO) |
+        ((uint32_t)(ui.filter != 0) << B_SEL) | ((uint32_t)(lead_oct < 0) << B_OCT_DOWN) | ((uint32_t)(lead_oct > 0) << B_OCT_UP) |
+        ((uint32_t)(playing ? phase < beat / 2U : bt_playing) << B_PLAY);
+#else
     b = (1U << page_button[page]) | ((uint32_t)phaser_on << B_ARP) | ((uint32_t)big << B_SEQ) | ((uint32_t)clean << B_GLO) |
         ((uint32_t)(ui.filter != 0) << B_SEL) | (1U << (bank ? B_OCT_UP : B_OCT_DOWN)) |
         ((uint32_t)(playing ? phase < beat / 2U : bt_playing) << B_PLAY);
+#endif
     /* only what changed is written, and everything once at the start and every two seconds
      * after: a light the panel missed comes right by itself */
     uint32_t all = led_at == 0 || now - led_at >= 2000U ? 0xffffffffU : 0;
@@ -353,6 +403,9 @@ static void paint(uint16_t *band, uint32_t now)
         }
         gfx_t g = { band, band_next * 16, band_next * 16 + 16 };
         ui_draw(&g, &ui);
+#if DUBIFY_TECHNO
+        tracks_draw(&g);
+#endif
         if (fm1_screen_submit(0, (unsigned)band_next * 16U, 240, 16, band, 240U * 16U)) break;
         if (++band_next >= 15) {
             band_next = 0;
@@ -368,7 +421,12 @@ void dubify_init(void)
     static const float start[V_COUNT] = {
         [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.65f,
         [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
-        [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f };
+        [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f,
+#if DUBIFY_TECHNO
+        [V_ELEVEL] = 0.85f, [V_LTONE] = 0.5f, [V_BTONE] = 0.5f, [V_KICK] = 0.5f, [V_LKICK] = 0.5f, [V_LBASS] = 0.5f, [V_LLEAD] = 0.5f,
+        [V_DENSITY] = 1.0f, [V_DRIFT] = 0.35f,
+#endif
+    };
     dubify_ready = 0;
     dub_init(&dubify_dub);
     dub_set(&dubify_dub, DUB_P_MASTER, 1.0f);            /* MASTER on the panel is the volume */
@@ -385,8 +443,14 @@ void dubify_init(void)
     lvl[0] = lvl[1] = lvl[2] = spring = echo_env = 0.0f;
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
+#if DUBIFY_TECHNO                                  /* the room is loaded by the panel's first passes, once the engine is up */
+    room = STUDIO_HOME; room_loaded = 0; load_at = 0; muted = 0; auto_on = 0; stage = 0; bar_count = 0; track_down = 0; break_on = 0; density = 8;
+    for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
+    ui.skin = STUDIO_HOME;
+#else
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
     choose_studio(STUDIO_HOME);
+#endif
     ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
     (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
 #ifndef DUBIFY_BENCH
@@ -402,7 +466,15 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     dub_t *d = &dubify_dub;
     const uint32_t both = (1U << B_OCT_DOWN) | (1U << B_OCT_UP);
 
+#if DUBIFY_TECHNO
+    if (!greeted) { greeted = 1; say("HYPNOTIFY", UI_WORD_HIT, now); }
+    if (!room_loaded) {                                             /* and again every half second until the engine takes it */
+        if (!load_at) load_at = now | 1U;
+        else if (now - load_at >= 500U) { choose_studio(room); load_at = now | 1U; }
+    }
+#else
     if (!greeted) { greeted = 1; say("dubify", UI_WORD_NAME, now); }     /* the name, once, at power-on */
+#endif
     result = DUBIFY_ACTIVE;
 
     /* ---- buttons */
@@ -410,16 +482,28 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         if (pressed & (1U << page_button[i])) { page = (uint8_t)i; show_page(now); }
     if (ui.page && (buttons & (1U << page_button[page]))) page_until = now + 700U;   /* held: the card stays */
     if (pressed & (1U << B_SEL)) { filter = 0.0f; big_step = 0; apply_filter(); show_filter(now); }
+#if DUBIFY_TECHNO
+    if (pressed & (1U << B_SEQ)) {                                  /* AUTO: the machine arranges, from the top */
+        auto_on = !auto_on;
+        if (auto_on) { stage = 0; bar_count = 0; tracks_set(stages[0]); }
+        say(auto_on ? "AUTO!" : "BY HAND", UI_WORD_ECHO, now);
+    }
+#else
     if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "STEPS!" : "SWEEP!", UI_WORD_ECHO, now); }
+#endif
     if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "PHASER OFF", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_GLO)) set_clean(!clean, now);
     if (pressed & (1U << B_PLAY)) { result |= DUBIFY_TOGGLE_PLAY; say(playing ? "STOP!" : "PLAY!", UI_WORD_HIT, now); }
     if (!((buttons & both) == both)) {
         int step = !!(pressed & (1U << B_OCT_UP)) - !!(pressed & (1U << B_OCT_DOWN));
+#if DUBIFY_TECHNO
+        if (step && room_loaded) { lead_edit(step > 0 ? 4 : 3); say(step > 0 ? "LEAD UP" : "LEAD DOWN", UI_WORD_ECHO, now); }
+#else
         if (step) {
             bank = (uint8_t)(step > 0);                             /* OCT+: the second eight, OCT-: the first */
             say(bank ? "BANK 2" : "BANK 1", UI_WORD_ECHO, now);
         }
+#endif
     }
 
     /* ---- encoders */
@@ -453,6 +537,9 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     if (c->encoders[E_PRESETS]) {
         bpm = (float)((int)(bpm + 0.5f) + steps(E_PRESETS, c->encoders[E_PRESETS], now));
         bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
+#if DUBIFY_TECHNO
+        groove_tempo_edit((int)bpm - (int)tempo);                   /* the engine's sequencer keeps the time */
+#endif
         synced = 1; sync_time(); apply(V_TIME);
         ui.knob = "TEMPO"; ui.knob_kind = UI_KNOB_PLAIN; ui.knob_index = 4; ui.page = 0;      /* its own banner, in BPM */
         ui.knob_value = (uint8_t)((bpm - 40.0f) * (255.0f / 160.0f)); ui.knob_number = (uint16_t)bpm;
@@ -460,10 +547,15 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     }
     if (c->encoders[E_ALGORITHM]) {
         release_all(now);
+#if DUBIFY_TECHNO
+        choose_studio((unsigned)((int)room + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
+        say(groove_factory_name(room), UI_WORD_HIT, now);
+#else
         choose_studio((unsigned)((int)studio + STUDIOS + (c->encoders[E_ALGORITHM] > 0 ? 1 : -1)) % STUDIOS);
         say(studios[studio].name, UI_WORD_HIT, now);
+#endif
     }
-    if (playing && tempo >= 40 && tempo <= 200 && (float)tempo != bpm && synced) {   /* follow the sequencer */
+    if ((DUBIFY_TECHNO || (playing && synced)) && tempo >= 40 && tempo <= 200 && (float)tempo != bpm) {   /* follow the sequencer */
         bpm = (float)tempo; sync_time(); apply(V_TIME);
     }
 
@@ -517,11 +609,18 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
             uint32_t run = now - tap_first;
             bpm = 60000.0f * (float)(taps - 1) / (float)(run ? run : 1U);                      /* div: at least 1 */
             bpm = bpm < 40.0f ? 40.0f : bpm > 200.0f ? 200.0f : bpm;
+#if DUBIFY_TECHNO
+            groove_tempo_edit((int)(bpm + 0.5f) - (int)tempo);
+#endif
             synced = 1; sync_time(); apply(V_TIME);
         } else { taps = 1; tap_first = now; }
         tap_at = now;
         say("TAP!", UI_WORD_ECHO, now);
     }
+#if DUBIFY_TECHNO
+    /* ---- the tracks, the lead, the arrangement */
+    if (room_loaded) { techno_keys(key_on, key_off, now); techno_run(playing, now); }
+#else
     /* ---- the sounds */
     for (int i = 0; i < 6; ++i) {
         unsigned key = black[5 + i];
@@ -537,6 +636,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         }
         if (key_off & (1U << key)) sound(key, 0, 0, 0, now);
     }
+#endif
 
     /* ---- what the screen needs to know */
     float m[DUB_METERS];

@@ -16,7 +16,7 @@ import re
 import sys
 
 FILES = ["app/dubify/dub.c", "app/dubify/dub_setup.c", "app/dubify/dub_small.h",
-         "app/dubify/dubify.c", "app/audio_output.c"]
+         "app/dubify/dubify.c", "app/dubify/techno.inc", "app/dubify/techno_presets.inc", "app/audio_output.c"]
 CONSTANT = re.compile(r"""^\s*
     (\((float|int|unsigned)\)\s*)?                       # at most a cast
     ( [0-9][0-9a-fA-FxXuUlL.]*                           # a number

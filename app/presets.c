@@ -4,6 +4,10 @@
 #include "drum808.h"
 #include "sampledrum.h"
 #include <string.h>
+#include "dubify/dubify.h"
+#if DUBIFY_TECHNO
+#include "dubify/techno_presets.inc"       /* the techno machine: its sixteen rooms take the place of the demo songs */
+#else
 
 /* FM1 arrangements. Small musical recipes expand into the normal
  * editable project format, avoiding sixteen 4 KiB images in program Flash.
@@ -283,3 +287,4 @@ int groove_factory_build(unsigned index, struct groove_project *p)
     }
     return groove_project_valid(p) ? 0 : GROOVE_PROJECT_INVALID;
 }
+#endif /* DUBIFY_TECHNO */

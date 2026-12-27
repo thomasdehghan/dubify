@@ -10,6 +10,12 @@
 
 #define DUBIFY_VERSION "0.1"
 #define DUBIFY_OWNS_PANEL 1
+/* Which instrument this firmware is. 0: dubify, the dub desk for music from outside.
+ * 1: the techno machine: the same desk, and in front of it the FM-1's own engine playing
+ * one of sixteen rooms of hypnotic techno (techno.inc, techno_presets.inc). */
+#ifndef DUBIFY_TECHNO
+#define DUBIFY_TECHNO 1
+#endif
 
 enum { DUBIFY_ACTIVE = 1, DUBIFY_TOGGLE_PLAY = 2 };
 
