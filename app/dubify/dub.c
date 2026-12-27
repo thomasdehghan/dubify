@@ -103,8 +103,8 @@ static inline float one_pole(float hz, float rate)
     float g = tan_rad(3.14159265f * hz / rate);                 /* div: rate is a sample rate, a constant at every call */
     return g / (1.0f + g);                                      /* div: g is a tangent below a quarter turn, not negative: at least 1 */
 }
-/* seconds below zero count as zero, so that the divisor is at least one control tick */
-static inline float coef_tau(float seconds) { return TT / ((seconds > 0.0f ? seconds : 0.0f) + TT); }   /* div: at least TT */
+/* seconds is a time: at every call a positive constant or a product of positive numbers */
+static inline float coef_tau(float seconds) { return TT / (seconds + TT); }   /* div: seconds is not negative, so at least TT */
 
 /* ------------------------------------------------------------ ramps, biquads */
 static inline void ramp_to(dub_ramp *r, float target, int n)
