@@ -26,8 +26,13 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
 - **The echo.** A tape echo in time with the music (tap the tempo, the more taps the truer; or it follows the
   sequencer). THROW sends the music in while held. What the echo and the spring get is the music without its
   bass, taken before the kills: a whole track comes back as an echo and not as rumble, and with everything
-  killed a throw still echoes what you no longer hear. PUSH makes it boil over, HOLD keeps the loop, CUT mutes it for a moment.
-  Turn the time and the pitch bends, like tape.
+  killed a throw still echoes what you no longer hear. PUSH sends the music into an echo that boils over, HOLD
+  takes a piece of the music (one echo time) and keeps it as a loop, or holds the echo that is ringing, CUT mutes
+  it for a moment. Turn the time and the pitch bends, like tape.
+- **The music makes room.** A finished track has no gaps, so an echo thrown over it would be covered by the
+  track itself. While the echo or the spring is loud, the middle and the top of the music step back, the more
+  the louder the return is (ECHO LEVEL, SPRING LEVEL), and come up again as it dies away. The bass stays:
+  drum and bass, and the echo on top.
 - **The spring.** A spring reverb, and a key that kicks it.
 - **The machines.** Sirens, drops, lasers, a bank of sixteen effects, a motor siren, a sub boom, a test
   tone and a four-voice reed, always under your fingers.

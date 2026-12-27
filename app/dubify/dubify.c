@@ -3,7 +3,9 @@
  *
  * White keys, left to right:
  *   1 KILL LOW   2 KILL MID   3 KILL HIGH   4 THROW (the deck into the echo while held)
- *   5 HOLD       6 ECHO CUT   7 PUSH (boil) 8 CRASH (a kick to the spring)
+ *   5 HOLD (takes a piece of the music if no echo rings, and loops it)
+ *   6 ECHO CUT   7 PUSH (the deck into a boiling echo)   8 CRASH (a kick to the spring)
+ * While the echo or the spring is loud, the middle and top of the music step back (make_room).
  *   9..16        the eight sounds of the studio (OCT+: eight more)
  * A kill or HOLD tapped stays; held longer, it lets go with the key.
  * Black keys, left to right:
@@ -79,37 +81,37 @@ static const struct studio {
     uint8_t key[16];        /* what the eight sound keys play: the first bank, then the second */
 } studios[STUDIOS] = {
     /* name       time big   fb tone wow >spr dec  tone lvl  phas grit hiss     the eight sounds, and eight more on OCT+ */
-    { "BIG KNOB",  0, 1,    { 45, 40, 30, 20,  65, 55, 80,   50, 25,  5 },
+    { "BIG KNOB",  0, 1,    { 45, 40, 30, 20,  65, 55, 100,   50, 25,  5 },
       { T(0), T(3), T(5), T(7), T(10), T(12), M(1), B(15),   S(0), S(1), S(2), S(3), B(8), B(13), M(0), B(7) } },  /* stepped high-pass, spring crashes, test tones */
-    { "ARK",       0, 0,    { 46, 35, 55, 22,  55, 40, 65,   85, 45,  6 },
+    { "ARK",       0, 0,    { 46, 35, 55, 22,  55, 40, 81,   85, 45,  6 },
       { S(0), S(1), S(2), S(3), B(4), B(5), B(6), B(7),   B(14), B(13), B(8), B(9), D(0), D(2), M(0), M(1) } },  /* a worn, hot tape echo and a deep phaser */
-    { "DOORBELL",  1, 0,    { 38, 50, 20, 10,  45, 55, 60,   50, 15,  5 },
+    { "DOORBELL",  1, 0,    { 38, 50, 20, 10,  45, 55, 75,   50, 15,  5 },
       { B(1), B(5), B(6), B(15), B(4), B(13), B(14), B(2),   B(0), B(3), B(7), B(10), B(11), B(12), B(8), B(9) } },  /* sound effects thrown over the rhythm */
-    { "MIDNIGHT",  2, 0,    { 42, 25, 35, 22,  70, 25, 60,   40, 30,  8 },
+    { "MIDNIGHT",  2, 0,    { 42, 25, 35, 22,  70, 25, 75,   40, 30,  8 },
       { D(0), D(1), D(2), D(3), B(9), B(8), M(1), B(14),   B(7), B(4), T(0), T(5), S(1), S(3), B(13), B(15) } },  /* sparse and dark */
-    { "FAR EAST",  0, 0,    { 44, 45, 30, 15,  60, 50, 70,   50, 15,  5 },
+    { "FAR EAST",  0, 0,    { 44, 45, 30, 15,  60, 50, 88,   50, 15,  5 },
       { R(0), R(2), R(3), R(5), R(7), R(8), R(10), R(12),   R(0), R(2), R(3), R(5), R(7), R(8), R(10), R(12) } },  /* the reed, in a minor key */
-    { "MILITANT",  3, 0,    { 36, 70, 10,  8,  35, 75, 60,   40, 15,  3 },
+    { "MILITANT",  3, 0,    { 36, 70, 10,  8,  35, 75, 75,   40, 15,  3 },
       { Z(0), Z(1), Z(2), Z(3), B(8), B(11), D(0), D(1),   B(9), B(12), B(13), D(2), D(3), B(15), S(0), S(2) } },  /* crisp, short echoes, drum synth */
-    { "LAB",       0, 0,    { 52, 60, 10, 30,  75, 60, 75,   50,  5,  3 },
+    { "LAB",       0, 0,    { 52, 60, 10, 30,  75, 60, 94,   50,  5,  3 },
       { B(12), B(11), Z(0), Z(2), B(15), B(10), B(4), T(12),   Z(1), Z(3), B(5), B(6), T(0), T(7), B(9), B(13) } },  /* clean and wide open, echo explosions, rays */
-    { "DIGITAL",   3, 0,    { 32, 90,  0,  4,  25, 80, 40,   30,  0,  0 },
+    { "DIGITAL",   3, 0,    { 32, 90,  0,  4,  25, 80, 50,   30,  0,  0 },
       { B(15), T(0), T(4), T(7), B(5), B(1), Z(1), B(11),   B(6), B(12), T(12), T(10), Z(0), Z(3), B(8), D(1) } },  /* 1985: dry, bright, computerised */
-    { "BRONX",     1, 0,    { 46, 20, 60, 22,  60, 20, 65,   50, 55, 22 },
+    { "BRONX",     1, 0,    { 46, 20, 60, 22,  60, 20, 81,   50, 55, 22 },
       { D(0), D(2), B(9), M(1), B(14), B(7), S(1), B(8),   D(1), D(3), B(4), B(13), T(0), T(3), S(3), M(0) } },  /* murky, hissing, deep */
-    { "WARRIOR",   0, 0,    { 54, 55, 15, 14,  50, 50, 55,   50, 35,  5 },
+    { "WARRIOR",   0, 0,    { 54, 55, 15, 14,  50, 50, 69,   50, 35,  5 },
       { S(0), S(1), S(2), S(3), M(0), B(6), B(0), M(1),   B(1), B(2), B(3), B(5), B(7), B(10), B(12), B(9) } },  /* the sound system: siren and a long, hot echo */
-    { "LOVERS",    1, 0,    { 34, 65, 10, 10,  55, 65, 60,   30,  0,  0 },
+    { "LOVERS",    1, 0,    { 34, 65, 10, 10,  55, 65, 75,   30,  0,  0 },
       { R(3), R(5), R(7), R(8), R(10), R(12), R(14), R(15),   R(3), R(5), R(7), R(8), R(10), R(12), R(14), R(15) } },  /* polished and sweet */
-    { "CRAZY",     4, 0,    { 50, 85,  5, 18,  45, 90, 55,   80, 10,  0 },
+    { "CRAZY",     4, 0,    { 50, 85,  5, 18,  45, 90, 69,   80, 10,  0 },
       { Z(0), Z(1), B(12), B(10), B(4), B(5), B(2), B(11),   Z(2), Z(3), B(3), B(7), B(13), B(15), S(2), T(12) } },  /* bright triplet echoes, phasing, effects to the limit */
-    { "NOISE",     3, 0,    { 44, 80,  0, 15,  20, 85, 80,   60, 90,  8 },
+    { "NOISE",     3, 0,    { 44, 80,  0, 15,  20, 85, 100,   60, 90,  8 },
       { M(0), M(1), B(6), B(13), B(12), T(0), B(14), Z(3),   T(3), T(7), T(10), B(11), B(10), D(3), S(0), B(5) } },  /* hard: a distorted echo, a short loud room */
-    { "DEEP",      2, 0,    { 50, 35, 20, 45,  95, 35, 85,   40,  5,  5 },
+    { "DEEP",      2, 0,    { 50, 35, 20, 45,  95, 35, 100,   40,  5,  5 },
       { D(0), D(1), B(9), B(7), B(14), M(1), B(4), T(0),   D(2), D(3), B(8), B(10), S(1), T(5), T(7), B(15) } },  /* ambient: echoes dissolving in a very long room */
-    { "BERLIN",    0, 0,    { 54, 30, 25, 38,  80, 30, 70,   40, 25, 40 },
+    { "BERLIN",    0, 0,    { 54, 30, 25, 38,  80, 30, 88,   40, 25, 40 },
       { T(0), T(3), T(7), T(10), T(12), B(14), M(1), B(15),   B(7), B(4), D(0), D(2), B(9), B(13), S(1), M(0) } },  /* dub techno: dark echoes, a bed of hiss */
-    { "HALFSTEP",  2, 0,    { 42, 50,  5, 15,  60, 40, 60,   40, 40,  3 },
+    { "HALFSTEP",  2, 0,    { 42, 50,  5, 15,  60, 40, 75,   40, 40,  3 },
       { M(1), D(0), D(1), D(3), B(9), B(7), S(1), B(0),   D(2), B(8), B(10), B(11), Z(0), B(14), T(0), M(0) } },  /* sub weight, space, a dark room */
 };
 static const float beats[5] = { 0.75f, 1.0f, 1.5f, 0.5f, 0.6667f };
@@ -127,6 +129,11 @@ static uint32_t kill_since[3], hold_since, tap_at, tap_first, frame_at, word_unt
 static uint8_t page, bank, division, synced, big, big_step, phaser_on;
 static uint8_t greeted, clean, studio, bt_playing, taps;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
+/* The music makes room: how much of its middle and top is left while an echo or the spring
+ * is loud against it (1: all of it), and what that is worked out from. */
+static float room, room_was, wet_env, top_env;
+static uint32_t grab_until, sent_at;
+static uint8_t grabbing;
 static uint8_t sound_machine[27], sound_variant[27];
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
@@ -237,8 +244,57 @@ static void apply_kills(uint32_t keys)
     for (int b = 0; b < 3; ++b) {
         unsigned dead = only ? !((only >> b) & 1U) : (kill_down[b] ? !kill_latched[b] : kill_latched[b]);
         ui.kill[b] = (uint8_t)dead;
-        dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : 1.0f);
+        dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : b ? room : 1.0f);   /* the bass never steps back */
     }
+}
+/* The music makes room. A finished track has no gaps: an echo thrown over it is covered by
+ * the track itself, 10 to 20 dB down, and is hardly heard. So while the echo or the spring
+ * is loud against the music's own middle and top, those two bands step back, the more the
+ * louder the return is against them, and come up again as it dies away. The bass stays:
+ * drum and bass, and the echo on top. It is what the engineer's hand does on the faders.
+ * It works on the two upper kills, so the sound core is not touched and the sends, which
+ * leave before the kills, are not turned down with the music.
+ * How far: a return as loud as the music takes it 14 dB down, one 16 dB below the music
+ * leaves it alone. ECHO LEVEL and SPRING LEVEL therefore set how much room is made, too.
+ * When only the machines ring in the echo (no music has gone into it for a while), the
+ * music gives way by 4 dB at most: a siren is on top anyway. */
+#ifndef ROOM_K
+#define ROOM_MIN   0.15f        /* at most 16 dB down */
+#define ROOM_FROM  0.15f        /* a return 16 dB below the music leaves it alone */
+#define ROOM_K     6.0f         /* a return as loud as the music: 14 dB down */
+#endif
+#define ROOM_MACHINES 0.63f     /* 4 dB */
+static void make_room(const float *m, uint32_t since, unsigned music_sent, uint32_t now)
+{
+    float dt = (float)(since > 100U ? 100U : since);                   /* ms; a pause is not time passed */
+    /* CLEAN: nothing rings. ECHO CUT held: the echo does not count (the meter may still
+     * carry its last peak from before the cut). */
+    if (clean) { wet_env = 0.0f; room = room_was = 1.0f; return; }
+    float echo = dubify_dub.cut ? 0.0f : m[DUB_MT_ECHO];
+    float wet = echo > m[DUB_MT_SPRING] ? echo : m[DUB_MT_SPRING];
+    float top = ui.kill[1] ? 0.0f : m[DUB_MT_MID];
+    if (!ui.kill[2] && m[DUB_MT_HIGH] > top) top = m[DUB_MT_HIGH];
+    /* what the meters saw was the music after it stepped back, by somewhere between the last
+     * two values of room: taken as the larger one, the music is never thought louder than it is */
+    float left = room > room_was ? room : room_was;
+    if (left < ROOM_MIN) left = ROOM_MIN;
+    top = top / left;                                                  /* div: left is at least ROOM_MIN */
+    room_was = room;
+    /* the return's level falls about as fast as the repeats do, so the music does not pump with every repeat */
+    float tau = 400.0f + 1200.0f * time_seconds();
+    float fall = 1.0f - dt / tau;                                      /* div: tau is at least 400 */
+    wet_env = wet > wet_env ? wet : wet_env * fall;
+    top_env = top > top_env ? top : top_env * (1.0f - dt * (1.0f / 1500.0f));
+    float over = wet_env / (top_env + 0.003f) - ROOM_FROM;             /* div: at least 0.003 */
+    if (over < 0.0f) over = 0.0f;
+    float want = 1.0f / (1.0f + ROOM_K * over);                        /* div: at least 1 */
+    if (music_sent) sent_at = now | 1U;
+    float floor = sent_at && now - sent_at < 8000U ? ROOM_MIN : ROOM_MACHINES;
+    if (want < floor) want = floor;
+    float step = dt * (want < room ? 1.0f / 80.0f : 1.0f / 300.0f);    /* back quickly, up again slowly */
+    room += (want - room) * (step > 1.0f ? 1.0f : step);
+    if (room < ROOM_MIN) room = ROOM_MIN;
+    if (room > 0.995f && want >= 1.0f) room = 1.0f;                    /* all the way back: the music takes the straight way again */
 }
 /* ALGORITHM: the studio. It sets the character and leaves the performance alone: the
  * sends, the levels, the DRIVE knob and the phaser switch stay as they are. */
@@ -264,9 +320,10 @@ static void set_clean(int on, uint32_t now)
     clean = (uint8_t)(on != 0);
     if (clean) {
         for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
-        hold_latched = hold_down = 0; ui.hold = 0;
+        hold_latched = hold_down = 0; ui.hold = 0; grabbing = 0;
         dub_hold(d, 0); dub_throw(d, 0); dub_cut(d, 0); dub_push(d, 0);
         filter = 0.0f; big_step = 0; apply_filter();
+        wet_env = 0.0f; room = room_was = 1.0f;     /* nothing rings any more: the music is whole at once */
         apply_kills(0);
     }
     for (unsigned i = 0; i < sizeof shut; ++i) apply(shut[i]);
@@ -302,7 +359,7 @@ static void release_all(uint32_t now)
     for (unsigned k = 0; k < 27; ++k) sound(k, 0, 0, 0, now);
     dub_throw(&dubify_dub, 0); dub_cut(&dubify_dub, 0); dub_push(&dubify_dub, 0);
     for (int b = 0; b < 3; ++b) kill_down[b] = 0;
-    hold_down = 0;
+    hold_down = 0; grabbing = 0;
     dub_hold(&dubify_dub, hold_latched);
     apply_kills(0);
     beams = 0;
@@ -363,10 +420,13 @@ static void paint(uint16_t *band, uint32_t now)
     }
 }
 
+#ifdef FM1_HOST_TEST
+float dubify_room(void) { return room; }        /* for the tests on the computer */
+#endif
 void dubify_init(void)
 {
     static const float start[V_COUNT] = {
-        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.65f,
+        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.85f,
         [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
         [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f };
     dubify_ready = 0;
@@ -383,6 +443,7 @@ void dubify_init(void)
     hold_latched = hold_down = 0;
     for (int b = 0; b < 3; ++b) kill_latched[b] = kill_down[b] = 0;
     lvl[0] = lvl[1] = lvl[2] = spring = echo_env = 0.0f;
+    room = room_was = 1.0f; wet_env = top_env = 0.0f; grab_until = sent_at = 0; grabbing = 0;
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
@@ -481,21 +542,39 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
             kill_down[b] = 0;
         }
     }
+    float m[DUB_METERS];
+    dub_meters(d, m);
+    /* music is on its way into the echo or the spring: a send is open, or THROW, PUSH or HOLD has it */
+    make_room(m, now - last_call, !clean && (val[V_DSEND] > 0.02f || val[V_DREV] > 0.02f || d->throw_on || ui.hold), now);
     apply_kills(keys);
     if (!clean) {                                                   /* clean: nothing feeds or freezes the echo */
-        if (key_on & (1U << white[3])) { dub_throw(d, 1); say("THROW!", UI_WORD_ECHO, now); }
-        if (key_off & (1U << white[3])) dub_throw(d, 0);
+        unsigned throwing = (keys >> white[3]) & 1U, pushing = (keys >> white[6]) & 1U;
+        if (key_on & (1U << white[3])) say("THROW!", UI_WORD_ECHO, now);
         if (key_on & (1U << white[4])) { hold_down = 1; hold_since = now; if (!hold_latched) say("HOLD!", UI_WORD_ECHO, now); }
         if (key_off & (1U << white[4]) && hold_down) {
             if (now - hold_since < TAP_MS) hold_latched = !hold_latched;
             hold_down = 0;
         }
-        ui.hold = (uint8_t)(hold_down ? !hold_latched : hold_latched);
-        dub_hold(d, ui.hold);
-        if (key_on & (1U << white[5])) { dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now); }
+        unsigned holding = hold_down ? !hold_latched : hold_latched;
+        /* HOLD with no echo ringing takes its piece of the music first: one echo time of the
+         * track goes onto the tape, then the loop closes over exactly that. With an echo
+         * ringing it holds what is there, as it always did. */
+        if (holding && !ui.hold && m[DUB_MT_ECHO] < 0.25f * top_env) {
+            grabbing = 1; grab_until = now + (uint32_t)(time_seconds() * 1000.0f) + 30U;
+        }
+        if (!holding || (int32_t)(now - grab_until) >= 0) grabbing = 0;
+        ui.hold = (uint8_t)holding;
+        dub_hold(d, holding && !grabbing);
+        if (key_on & (1U << white[5])) {
+            dub_cut(d, 1); say("CUT!", UI_WORD_KILL, now);
+            wet_env = m[DUB_MT_SPRING];             /* the echo is gone at once, so the music comes back at once: only the spring still counts */
+        }
         if (key_off & (1U << white[5])) dub_cut(d, 0);
-        if (key_on & (1U << white[6])) { dub_push(d, 1); say("PUSH!", UI_WORD_BOIL, now); }
-        if (key_off & (1U << white[6])) dub_push(d, 0);
+        if (key_on & (1U << white[6])) say("PUSH!", UI_WORD_BOIL, now);
+        dub_push(d, (int)pushing);
+        /* The music goes into the echo while THROW is held, while PUSH makes it boil (an empty
+         * echo has nothing to boil), and while HOLD takes its piece. */
+        dub_throw(d, (int)(throwing | pushing | grabbing));
     }
     ui.feedback = !clean && ((keys >> white[6]) & 1U) ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);
     if (key_on & (1U << white[7])) { dub_fx(d, DUB_M_CRASH, 0, 1); say("KRRANG!", UI_WORD_HIT, now); }
@@ -539,9 +618,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     }
 
     /* ---- what the screen needs to know */
-    float m[DUB_METERS];
     static const float gain[3] = { 560.0f, 1500.0f, 3000.0f };
-    dub_meters(d, m);
     for (int i = 0; i < 3; ++i) {
         float v = m[i] * gain[i];
         lvl[i] = v > lvl[i] ? v : lvl[i] * 0.90f;

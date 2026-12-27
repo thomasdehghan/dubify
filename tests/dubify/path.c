@@ -73,7 +73,7 @@ static double db(double x) { return 20.0 * log10(x > 1e-12 ? x : 1e-12); }
 int main(void)
 {
     const float *par = dubify_dub.par;
-    double steps = 0, best = 1e9; long delay = 0;
+    double steps = 0, best = 1e30; long delay = 0;
     sim_boot(1); run(600);                                       /* the panel starts, the levels arrive */
     for (long d = 100; d < 400; ++d) {                           /* how late is the output: one block of the simulator, the limiter's look-ahead */
         long keep = out_pos; double e = 0;

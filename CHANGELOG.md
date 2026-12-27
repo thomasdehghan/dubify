@@ -63,3 +63,17 @@
     page can write another version. Tried on the device.
   - The firmware always has the same size and the sound engine always sits at the same place in RAM
     (`LAYOUT`, `RAMLAYOUT`); a build that moves either is not offered for installation.
+- The effects in front (27 Dec 2026, after "the effects hardly make a difference, except the kills").
+  Measured with a loud track through the whole app: the echo of a short throw sat 10 to 20 dB under the
+  running track; HOLD, PUSH and ECHO CUT did nothing to a track by themselves, because the echo was empty;
+  the spring sat 15 dB under. The desk was built like one for single tracks, where an echo rings in the gaps.
+  - The music makes room. While the echo or the spring is loud against the music's own middle and top, those
+    two bands step back, by up to 16 dB, and come up again as it dies away. The bass stays. ECHO LEVEL and
+    SPRING LEVEL set how much. A siren's echo alone moves the music by 4 dB at most. CLEAN gives the music
+    back at once, ECHO CUT within a second.
+  - HOLD with no echo ringing takes one echo time of the music first and loops that; with an echo ringing
+    it holds the echo, as before. PUSH sends the music into the echo while it boils.
+  - ECHO LEVEL starts at 85 (was 65). Every studio's spring is a quarter louder.
+  - A tapped throw now changes what is heard about as much as a kill does (measured as the change of the
+    spectrum between 300 Hz and 8 kHz: before 10 dB below the music's own level, now 4; a kill: 3 to 4).
+  - All of it is panel code. The sound core in the FM-1's RAM is the one that was running on the device.

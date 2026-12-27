@@ -22,7 +22,7 @@
 #define DUB_AP_STAGES 40         /* dispersion stages per spring */
 #define DUB_SPRING_MAX 960        /* the longer spring is 904 */
 #define DUB_LOOKAHEAD  48         /* the limiter sees 1.1 ms ahead */
-#define DUB_RESERVE    44
+#define DUB_RESERVE    20
 
 enum dub_param {
     DUB_P_DECK_LEVEL,   /* 0..1 */

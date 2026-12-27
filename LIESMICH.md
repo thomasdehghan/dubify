@@ -21,8 +21,13 @@ English: [README.md](README.md)
   ein Sweep-Filter (links Tiefpass, rechts Hochpass), ein Big-Knob-Modus mit festen Hochpass-Stufen,
   ein Phaser.
 - **Das Echo.** Ein Bandecho im Takt der Musik (Tempo tippen, oder es folgt dem Sequencer). THROW schickt
-  die Musik hinein, solange die Taste gedrückt ist. PUSH lässt es überkochen, HOLD hält die Schleife,
-  CUT schaltet es kurz stumm. Dreht man an der Zeit, biegt sich die Tonhöhe wie beim Band.
+  die Musik hinein, solange die Taste gedrückt ist. PUSH schickt die Musik in ein Echo, das überkocht. HOLD
+  greift sich ein Stück Musik (eine Echozeit lang) und hält es als Schleife; klingt schon ein Echo, hält es
+  dieses. CUT schaltet das Echo kurz stumm. Dreht man an der Zeit, biegt sich die Tonhöhe wie beim Band.
+- **Die Musik macht Platz.** Ein fertiger Track hat keine Lücken, ein Echo darüber würde vom Track selbst
+  zugedeckt. Solange Echo oder Federhall laut sind, treten Mitten und Höhen der Musik zurück, umso weiter, je
+  lauter der Rückweg ist (ECHO LEVEL, SPRING LEVEL), und kommen wieder, wenn er ausklingt. Der Bass bleibt:
+  Drum and Bass, und das Echo obendrauf.
 - **Die Feder.** Ein Federhall und eine Taste, die auf die Feder schlägt.
 - **Die Maschinen.** Sirenen, Drops, Laser, eine Bank mit sechzehn Effekten, Motorsirene, Sub-Boom,
   Testton und eine vierstimmige Melodica, immer unter den Fingern.
@@ -43,7 +48,8 @@ hereinkam: Das Pult färbt nichts, solange du nichts tust.
 3. THROW antippen, wenn ein Wort, ein Schlag oder ein Akkord ins Echo soll. Loslassen, und nur das fliegt weiter.
 4. Mit den Kills Platz machen: Bass weg, Mitten weg, Höhen weg, oder mit ONLY nur ein Band stehen lassen.
    Das Echo bekommt die Musik vor den Kills. Du kannst also alles wegnehmen und trotzdem ins Echo werfen.
-5. PUSH lässt das Echo überkochen, HOLD hält die Schleife, CUT nimmt es kurz weg, GLO macht alles wieder sauber.
+5. PUSH wirft die Musik in ein Echo, das überkocht. HOLD greift sich ein Stück und hält es als Schleife. CUT nimmt
+   das Echo kurz weg, GLO macht alles wieder sauber.
 
 Echo und Federhall bekommen die Musik ohne ihren Bass. So kommt ein ganzer Track als Echo zurück und nicht
 als Dröhnen.
