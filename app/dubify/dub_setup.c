@@ -87,6 +87,14 @@ void dub_init(dub_t *d)
     d->spring[1].len = 904; d->spring[1].k = 2;     /* 41 ms */
 }
 
+/* The corner below which the echo and the spring get nothing of the music. Set from the
+ * control task while the sound runs: a handful of numbers, written one after the other. */
+void dub_send_corner(dub_t *d, float hz)
+{
+    if (!d) return;
+    design(f_clamp(hz, 100.0f, 2000.0f), 0, &d->send_hp, 0);
+}
+
 /* ------------------------------------------------------------ triggers */
 static void post(dub_t *d, int kind, int a, int b, int on)
 {

@@ -3,11 +3,13 @@
 ROOT = ../..
 OUT = $(ROOT)/build/dubify
 INC = -I$(ROOT)/web/engine -I$(ROOT)/web/synth -I$(ROOT)/third_party/synth -I$(ROOT)/sdk/include -I$(ROOT)/app/synth -I$(ROOT)/app
-SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB $(INC)
+# The other tests play the desk as it was before the listening test: SOUND 1 (dubify.c).
+SIMFLAGS = -O2 -std=gnu11 -w -DFM1_HOST_TEST -DFM1_OPEN_WEB -DDUBIFY_VOICING=0 $(INC)
+SIMFLAGS_SHIPPED = $(filter-out -DDUBIFY_VOICING=0,$(SIMFLAGS))
 APP = $(shell find $(ROOT)/web/engine $(ROOT)/web/synth $(ROOT)/third_party/synth $(ROOT)/app -name '*.c' -not -path '$(ROOT)/app/board/*' -not -name Simulator.c)
 CORE = $(ROOT)/app/dubify/dub.c $(ROOT)/app/dubify/dub_setup.c
 
-all: divisions core path room clean studios lights bench start show
+all: divisions core path sounds clean studios lights bench start show
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -33,11 +35,11 @@ path: | $(OUT)
 	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
 	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o path.c fptrap.c -lm -o $(OUT)/path
 	$(OUT)/path
-# the music makes room for the echo; HOLD and PUSH on a running track
-room: | $(OUT)
-	$(CC) $(SIMFLAGS) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
-	$(CC) $(SIMFLAGS) $(APP) $(OUT)/Simulator.o room.c fptrap.c -lm -o $(OUT)/room
-	$(OUT)/room
+# the listening test: four voicings on SAVE, as the firmware is built
+sounds: | $(OUT)
+	$(CC) $(SIMFLAGS_SHIPPED) -Dfm1_bluetooth_audio_read=sim_no_phone -Dfm1_bluetooth_get_status=sim_no_status -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator.o
+	$(CC) $(SIMFLAGS_SHIPPED) $(APP) $(OUT)/Simulator.o sounds.c fptrap.c -lm -o $(OUT)/sounds
+	$(OUT)/sounds
 # the sixteen studios, in the simulator
 studios: | $(OUT)
 	$(CC) $(SIMFLAGS) -c $(ROOT)/web/engine/Simulator.c -o $(OUT)/Simulator_plain.o
@@ -62,4 +64,4 @@ start: | $(OUT)
 film: show
 	ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgb24 -s 240x240 -r 20 -i $(OUT)/frames.rgb -i $(OUT)/sound.wav \
 	  -vf scale=720:720:flags=neighbor -c:v libx264 -pix_fmt yuv420p -b:v 3000k -c:a aac -b:a 192k -shortest $(OUT)/dubify.mp4
-.PHONY: all divisions core path room clean studios lights bench start show film
+.PHONY: all divisions core path sounds clean studios lights bench start show film

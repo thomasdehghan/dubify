@@ -134,6 +134,44 @@ static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next
 static float room, room_was, wet_env, top_env;
 static uint32_t grab_until, sent_at;
 static uint8_t grabbing;
+/* A listening test (27 Dec 2026). What an echo on a finished track has to sound like is for
+ * ears to decide, and the ears are at the FM-1: twice a version built from measurements
+ * alone missed (an echo nobody heard, then a dull one). SAVE steps through four voicings,
+ * the screen says which.
+ *   SOUND 1  as it was: the studio's echo under the running track, nothing steps back
+ *   SOUND 2  a clear echo: bright, thin (nothing below 650 Hz goes in), clean (no drive, no
+ *            wobble, no hiss), twice as loud, a little longer; the track is left alone
+ *   SOUND 3  the same echo, and the middle of the track steps back a little while it rings
+ *   SOUND 4  the studio's own echo (dark, hot, wobbling as the studio says), only twice as
+ *            loud; the track is left alone. Against 2 it says whether the voicing matters
+ *            or the level alone
+ * In 2, 3 and 4 HOLD takes a piece of the music and PUSH throws it in; in 1 they work on
+ * what is in the echo, as they did. The version of 27 Dec, 15:56, in which middle and top of
+ * the track stepped back by up to 16 dB for a dark echo, was dull ("only muddier") and is
+ * not among them. */
+#ifndef DUBIFY_VOICING
+#define DUBIFY_VOICING 1        /* at power-on: SOUND 2 */
+#endif
+#ifndef CLEAR_HZ
+#define CLEAR_HZ    650.0f      /* the clear echo gets the music above this */
+#define CLEAR_TONE  0.80f       /* and is at least this bright (the loop's low-pass at 6 kHz) */
+#define CLEAR_LEVEL 1.55f       /* return level against the knob: at 85, twice the level a throw comes back with at 65 */
+#define CLEAR_FB    0.10f       /* a little longer than the studio's */
+#endif
+enum { VOICINGS = 4 };
+static const struct voicing {
+    const char *word;
+    uint8_t clear, take;
+    float echo, spring;             /* return levels against the knobs */
+    float floor_mid, floor_high;    /* how far the music's middle and top may step back; 1: not at all */
+} voicings[VOICINGS] = {
+    { "SOUND 1", 0, 0, 0.765f, 0.8f, 1.0f, 1.0f },
+    { "SOUND 2", 1, 1, CLEAR_LEVEL, 1.0f, 1.0f, 1.0f },
+    { "SOUND 3", 1, 1, CLEAR_LEVEL, 1.0f, 0.5f, 1.0f },
+    { "SOUND 4", 0, 1, CLEAR_LEVEL, 1.0f, 1.0f, 1.0f },
+};
+static uint8_t voicing;
+static float band_room(float r, float floor) { return floor >= 1.0f ? 1.0f : r > floor ? r : floor; }
 static uint8_t sound_machine[27], sound_variant[27];
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
@@ -182,15 +220,15 @@ static void apply(unsigned v)
     switch (v) {
     case V_DSEND: dub_set(d, DUB_P_DECK_ECHO, clean ? 0.0f : val[v]); break;
     case V_TIME: dub_set(d, DUB_P_ECHO_TIME, time_seconds()); break;
-    case V_FEEDBACK: dub_set(d, DUB_P_ECHO_FEEDBACK, clean ? 0.0f : val[v] * 1.4f); break;   /* clean: the tape empties */
+    case V_FEEDBACK: dub_set(d, DUB_P_ECHO_FEEDBACK, clean ? 0.0f : val[v] * 1.4f + (voicings[voicing].clear ? CLEAR_FB : 0.0f)); break;   /* clean: the tape empties */
     case V_DREV: dub_set(d, DUB_P_DECK_REV, clean ? 0.0f : val[v]); break;
-    case V_TONE: dub_set(d, DUB_P_ECHO_TONE, val[v]); break;
-    case V_WOW: dub_set(d, DUB_P_ECHO_WOW, val[v]); break;
-    case V_ELEVEL: dub_set(d, DUB_P_ECHO_LEVEL, clean ? 0.0f : val[v]); break;
+    case V_TONE: dub_set(d, DUB_P_ECHO_TONE, voicings[voicing].clear && val[v] < CLEAR_TONE ? CLEAR_TONE : val[v]); break;
+    case V_WOW: dub_set(d, DUB_P_ECHO_WOW, voicings[voicing].clear && val[v] > 0.1f ? 0.1f : val[v]); break;
+    case V_ELEVEL: d->par[DUB_P_ECHO_LEVEL] = clean ? 0.0f : clamp01(val[v]) * voicings[voicing].echo; break;   /* may be above 1: the core takes it as a gain */
     case V_E2R: dub_set(d, DUB_P_ECHO_TO_REV, val[v]); break;
     case V_RDECAY: dub_set(d, DUB_P_REV_DECAY, clean ? 0.0f : val[v]); break;
     case V_RTONE: dub_set(d, DUB_P_REV_TONE, val[v]); break;
-    case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, clean ? 0.0f : val[v]); break;
+    case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, clean ? 0.0f : val[v] * voicings[voicing].spring); break;
     case V_PHASER: dub_set(d, DUB_P_PHASER, phaser_on && !clean ? val[v] : 0.0f); break;
     case V_PITCH: case V_RATE: case V_DEPTH:
         /* one set of knobs for whatever is on the keys: every machine moves from its own
@@ -203,8 +241,8 @@ static void apply(unsigned v)
     case V_MREV: dub_set(d, DUB_P_MACH_REV, clean ? 0.0f : val[v]); break;
     case V_DLEVEL: dub_set(d, DUB_P_DECK_LEVEL, val[v]); break;
     case V_DRIVE: dub_set(d, DUB_P_DRIVE, clean ? 0.0f : val[v]); break;
-    case V_HISS: dub_set(d, DUB_P_HISS, val[v]); break;
-    case V_GRIT: dub_set(d, DUB_P_ECHO_DRIVE, val[v]); break;
+    case V_HISS: dub_set(d, DUB_P_HISS, voicings[voicing].clear ? 0.0f : val[v]); break;
+    case V_GRIT: dub_set(d, DUB_P_ECHO_DRIVE, voicings[voicing].clear ? 0.0f : val[v]); break;
     default: break;
     }
 }
@@ -244,7 +282,8 @@ static void apply_kills(uint32_t keys)
     for (int b = 0; b < 3; ++b) {
         unsigned dead = only ? !((only >> b) & 1U) : (kill_down[b] ? !kill_latched[b] : kill_latched[b]);
         ui.kill[b] = (uint8_t)dead;
-        dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : b ? room : 1.0f);   /* the bass never steps back */
+        float left = b == 1 ? band_room(room, voicings[voicing].floor_mid) : b == 2 ? band_room(room, voicings[voicing].floor_high) : 1.0f;
+        dub_set(&dubify_dub, DUB_P_DECK_LOW + b, dead ? 0.0f : left);       /* the bass never steps back */
     }
 }
 /* The music makes room. A finished track has no gaps: an echo thrown over it is covered by
@@ -269,16 +308,17 @@ static void make_room(const float *m, uint32_t since, unsigned music_sent, uint3
     float dt = (float)(since > 100U ? 100U : since);                   /* ms; a pause is not time passed */
     /* CLEAN: nothing rings. ECHO CUT held: the echo does not count (the meter may still
      * carry its last peak from before the cut). */
+    const float floor_mid = voicings[voicing].floor_mid, floor_high = voicings[voicing].floor_high;
     if (clean) { wet_env = 0.0f; room = room_was = 1.0f; return; }
     float echo = dubify_dub.cut ? 0.0f : m[DUB_MT_ECHO];
     float wet = echo > m[DUB_MT_SPRING] ? echo : m[DUB_MT_SPRING];
-    float top = ui.kill[1] ? 0.0f : m[DUB_MT_MID];
-    if (!ui.kill[2] && m[DUB_MT_HIGH] > top) top = m[DUB_MT_HIGH];
     /* what the meters saw was the music after it stepped back, by somewhere between the last
      * two values of room: taken as the larger one, the music is never thought louder than it is */
-    float left = room > room_was ? room : room_was;
-    if (left < ROOM_MIN) left = ROOM_MIN;
-    top = top / left;                                                  /* div: left is at least ROOM_MIN */
+    float seen = room > room_was ? room : room_was;
+    if (seen < ROOM_MIN) seen = ROOM_MIN;
+    float top = ui.kill[1] ? 0.0f : m[DUB_MT_MID] / band_room(seen, floor_mid);       /* div: at least ROOM_MIN, or the band's own floor, or 1 */
+    float high = ui.kill[2] ? 0.0f : m[DUB_MT_HIGH] / band_room(seen, floor_high);    /* div: the same */
+    if (high > top) top = high;
     room_was = room;
     /* the return's level falls about as fast as the repeats do, so the music does not pump with every repeat */
     float tau = 400.0f + 1200.0f * time_seconds();
@@ -287,6 +327,8 @@ static void make_room(const float *m, uint32_t since, unsigned music_sent, uint3
     top_env = top > top_env ? top : top_env * (1.0f - dt * (1.0f / 1500.0f));
     if (wet_env < 1e-6f) wet_env = 0.0f;                               /* silence is zero, not ever smaller numbers */
     if (top_env < 1e-6f) top_env = 0.0f;
+    /* a voicing in which the music does not step back: the levels are kept all the same (HOLD asks them) */
+    if (floor_mid >= 1.0f && floor_high >= 1.0f) { room = 1.0f; return; }
     float over = wet_env / (top_env + 0.003f) - ROOM_FROM;             /* div: at least 0.003 */
     if (over < 0.0f) over = 0.0f;
     float want = 1.0f / (1.0f + ROOM_K * over);                        /* div: at least 1 */
@@ -311,6 +353,15 @@ static void choose_studio(unsigned i)
     bank = 0;
     for (unsigned v = V_PITCH; v <= V_DEPTH; ++v) { val[v] = 0.5f; apply(v); }      /* the machines back to their middles */
     ui.machine = t->name;
+}
+/* SAVE: the next voicing (see the table). What it changes is set again, the room starts whole. */
+static void set_voicing(unsigned i)
+{
+    static const uint8_t again[] = { V_FEEDBACK, V_TONE, V_WOW, V_ELEVEL, V_RLEVEL, V_HISS, V_GRIT };
+    voicing = (uint8_t)(i % VOICINGS);
+    dub_send_corner(&dubify_dub, voicings[voicing].clear ? CLEAR_HZ : 280.0f);
+    for (unsigned k = 0; k < sizeof again; ++k) apply(again[k]);
+    wet_env = 0.0f; room = room_was = 1.0f; grabbing = 0;
 }
 /* GLO: CLEAN. One switch takes every effect away: the music passes dry, kills, hold and
  * filter let go, echo and spring fall silent and run empty, the drive is off. Again: the desk is back as
@@ -424,6 +475,7 @@ static void paint(uint16_t *band, uint32_t now)
 
 #ifdef FM1_HOST_TEST
 float dubify_room(void) { return room; }        /* for the tests on the computer */
+unsigned dubify_voicing(void) { return voicing; }
 #endif
 void dubify_init(void)
 {
@@ -448,8 +500,10 @@ void dubify_init(void)
     room = room_was = 1.0f; wet_env = top_env = 0.0f; grab_until = sent_at = 0; grabbing = 0;
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
+    voicing = DUBIFY_VOICING;
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
     choose_studio(STUDIO_HOME);
+    set_voicing(DUBIFY_VOICING);
     ui.hist = hist; ui.hist_len = HIST; ui.stripe_shift = 4; ui.bpm = 120; ui.feedback = (uint8_t)(val[V_FEEDBACK] * 255.0f);
     (void)fm1_bluetooth_configure(FM1_BT_AUDIO | FM1_BT_MIDI);    /* the phone is the deck */
 #ifndef DUBIFY_BENCH
@@ -476,6 +530,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
     if (pressed & (1U << B_SEQ)) { big = !big; apply_filter(); say(big ? "STEPS!" : "SWEEP!", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_ARP)) { phaser_on = !phaser_on; apply(V_PHASER); say(phaser_on ? "PHASER!" : "PHASER OFF", UI_WORD_ECHO, now); }
     if (pressed & (1U << B_GLO)) set_clean(!clean, now);
+    if (pressed & (1U << B_SAVE)) { set_voicing((unsigned)(voicing + 1U) % VOICINGS); say(voicings[voicing].word, UI_WORD_HIT, now); }
     if (pressed & (1U << B_PLAY)) { result |= DUBIFY_TOGGLE_PLAY; say(playing ? "STOP!" : "PLAY!", UI_WORD_HIT, now); }
     if (!((buttons & both) == both)) {
         int step = !!(pressed & (1U << B_OCT_UP)) - !!(pressed & (1U << B_OCT_DOWN));
@@ -561,7 +616,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         /* HOLD with no echo ringing takes its piece of the music first: one echo time of the
          * track goes onto the tape, then the loop closes over exactly that. With an echo
          * ringing it holds what is there, as it always did. */
-        if (holding && !ui.hold && m[DUB_MT_ECHO] < 0.25f * top_env) {
+        if (voicings[voicing].take && holding && !ui.hold && m[DUB_MT_ECHO] < 0.25f * top_env) {
             grabbing = 1; grab_until = now + (uint32_t)(time_seconds() * 1000.0f) + 30U;
         }
         if (!holding || (int32_t)(now - grab_until) >= 0) grabbing = 0;
@@ -576,7 +631,7 @@ unsigned dubify_control(const struct fm1_controls *c, uint32_t now, uint16_t *ba
         dub_push(d, (int)pushing);
         /* The music goes into the echo while THROW is held, while PUSH makes it boil (an empty
          * echo has nothing to boil), and while HOLD takes its piece. */
-        dub_throw(d, (int)(throwing | pushing | grabbing));
+        dub_throw(d, (int)(throwing | (voicings[voicing].take ? pushing | grabbing : 0U)));
     }
     ui.feedback = !clean && ((keys >> white[6]) & 1U) ? 232 : (uint8_t)(val[V_FEEDBACK] * 255.0f);
     if (key_on & (1U << white[7])) { dub_fx(d, DUB_M_CRASH, 0, 1); say("KRRANG!", UI_WORD_HIT, now); }

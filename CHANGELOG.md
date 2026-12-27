@@ -77,3 +77,10 @@
   - A tapped throw now changes what is heard about as much as a kill does (measured as the change of the
     spectrum between 300 Hz and 8 kHz: before 10 dB below the music's own level, now 4; a kill: 3 to 4).
   - All of it is panel code. The sound core in the FM-1's RAM is the one that was running on the device.
+- That version on the device: "only a muddier sound". Measured afterwards, band by band: while the echo of a
+  throw rang, the track lost 2 to 4 dB of its middle and top and 7 dB above 8 kHz, and what came instead was
+  the studio's dark echo. The measure used before ("how much does it change what is heard") had rewarded
+  exactly that. And in the version before it, a throw added less than 1 dB in any band.
+- A listening test instead of a third guess: SAVE steps through four sounds (see the README). The stepping
+  back of the top is gone; in one of the four the middle steps back by 6 dB at most. New: the clear echo
+  (the music above 650 Hz, the loop's low-pass at 6 kHz, no drive, no wobble, no hiss, twice the level).

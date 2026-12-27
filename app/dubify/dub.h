@@ -143,6 +143,7 @@ typedef struct dub {
 } dub_t;
 
 void dub_init(dub_t *d);
+void dub_send_corner(dub_t *d, float hz);          /* where the sends begin: 280 Hz at the start */
 void dub_set(dub_t *d, int param, float value);
 void dub_knob(dub_t *d, int machine, int knob, float value);       /* 0..1 */
 /* dub_fx and dub_reed may be called from another task or core than dub_process:

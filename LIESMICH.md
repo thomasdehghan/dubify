@@ -24,10 +24,12 @@ English: [README.md](README.md)
   die Musik hinein, solange die Taste gedrückt ist. PUSH schickt die Musik in ein Echo, das überkocht. HOLD
   greift sich ein Stück Musik (eine Echozeit lang) und hält es als Schleife; klingt schon ein Echo, hält es
   dieses. CUT schaltet das Echo kurz stumm. Dreht man an der Zeit, biegt sich die Tonhöhe wie beim Band.
-- **Die Musik macht Platz.** Ein fertiger Track hat keine Lücken, ein Echo darüber würde vom Track selbst
-  zugedeckt. Solange Echo oder Federhall laut sind, treten Mitten und Höhen der Musik zurück, umso weiter, je
-  lauter der Rückweg ist (ECHO LEVEL, SPRING LEVEL), und kommen wieder, wenn er ausklingt. Der Bass bleibt:
-  Drum and Bass, und das Echo obendrauf.
+- **Hörtest (dieser Bau).** Wie ein Echo auf einem fertigen Track klingen muss, wird mit den Ohren entschieden.
+  SAVE schaltet vier Klänge durch, der Bildschirm zeigt die Nummer: 1 das Echo des Studios unter dem Track, wie
+  es war; 2 ein klares Echo, hell, dünn, sauber und doppelt so laut, der Track bleibt unangetastet (damit startet
+  das FM-1); 3 dasselbe Echo, und die Mitten des Tracks treten etwas zurück, solange es klingt; 4 das Echo des
+  Studios selbst, doppelt so laut. In 2, 3 und 4 arbeiten HOLD und PUSH wie oben beschrieben, in 1 nur mit dem,
+  was im Echo liegt.
 - **Die Feder.** Ein Federhall und eine Taste, die auf die Feder schlägt.
 - **Die Maschinen.** Sirenen, Drops, Laser, eine Bank mit sechzehn Effekten, Motorsirene, Sub-Boom,
   Testton und eine vierstimmige Melodica, immer unter den Fingern.

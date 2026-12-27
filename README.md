@@ -29,10 +29,11 @@ Deutsch: [LIESMICH.md](LIESMICH.md)
   killed a throw still echoes what you no longer hear. PUSH sends the music into an echo that boils over, HOLD
   takes a piece of the music (one echo time) and keeps it as a loop, or holds the echo that is ringing, CUT mutes
   it for a moment. Turn the time and the pitch bends, like tape.
-- **The music makes room.** A finished track has no gaps, so an echo thrown over it would be covered by the
-  track itself. While the echo or the spring is loud, the middle and the top of the music step back, the more
-  the louder the return is (ECHO LEVEL, SPRING LEVEL), and come up again as it dies away. The bass stays:
-  drum and bass, and the echo on top.
+- **A listening test (this build).** How an echo has to sound on a finished track is being decided by ear.
+  SAVE steps through four sounds, the screen says which: 1 the studio's echo under the track, as it was; 2 a
+  clear echo, bright, thin, clean and twice as loud, the track left alone (this is what the FM-1 starts with);
+  3 the same echo, and the middle of the track steps back a little while it rings; 4 the studio's own echo,
+  twice as loud. In 2, 3 and 4 HOLD and PUSH work as described above; in 1 they work on what is in the echo.
 - **The spring.** A spring reverb, and a key that kicks it.
 - **The machines.** Sirens, drops, lasers, a bank of sixteen effects, a motor siren, a sub boom, a test
   tone and a four-voice reed, always under your fingers.
