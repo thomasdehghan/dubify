@@ -146,6 +146,18 @@ jobs:
               # the same with the floating-point instructions spelled out, if this objdump can
               & $objdump -D -mattr=+fprev1 -j .ram0_data $elf 2>&1 | Out-File "out\diag\$prefix-ram-fp.txt" -Encoding ascii
               "objdump with fprev1: exit code $LASTEXITCODE for $prefix"
+              # the panel's own code, which runs from flash, the same way: every division in it can be read
+              $panel = "out\diag\$prefix-panel-fp.txt"
+              "the panel's code in flash, floating-point instructions spelled out" | Out-File $panel -Encoding ascii
+              foreach ($name in 'dubify_control', 'dubify_init', 'groove_screen_control', 'groove_screen_init') {
+                $hit = Select-String -Path "out\diag\$prefix-symbols.txt" -Pattern "^([0-9a-f]{8}) ([0-9a-f]{8}) \S $name$" | Select-Object -First 1
+                if ($hit) {
+                  $from = [Convert]::ToUInt32($hit.Matches[0].Groups[1].Value, 16)
+                  $to = $from + [Convert]::ToUInt32($hit.Matches[0].Groups[2].Value, 16)
+                  "==== $name $('{0:x}' -f $from) .. $('{0:x}' -f $to)" | Out-File $panel -Append -Encoding ascii
+                  & $objdump -D -mattr=+fprev1 "-start-address=0x$('{0:x}' -f $from)" "-stop-address=0x$('{0:x}' -f $to)" $elf 2>&1 | Out-File $panel -Append -Encoding ascii
+                } else { "==== $name: not in the symbol table" | Out-File $panel -Append -Encoding ascii }
+              }
             } else { 'no llvm-objdump in this toolchain' }
           }
           Dump 'build\dx7\sdk.elf' 'build\dx7\sdk.map' 'this'
