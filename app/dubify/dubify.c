@@ -41,6 +41,7 @@ static const uint8_t black[11] = { 1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25 };
 #define M(v) (DUB_M_MOTOR << 4 | (v))       /* 0 motor siren, 1 sub boom */
 #define T(v) (DUB_M_TONE << 4 | (v))        /* test tone, semitones above 1 kHz */
 #define R(v) (0xF0 | (v))                   /* the reed, semitones above A (bank 1: A4, bank 2: an octave down) */
+#if !DUBIFY_TECHNO                                 /* the desk's sounds on the keys */
 /* where the machine knobs sit when they read 50: pitch, rate, depth */
 static const float machine_mid[DUB_M_TONE + 1][3] = {
     [DUB_M_SIREN] = { 0.50f, 0.45f, 0.45f }, [DUB_M_DROP] = { 0.45f, 0.55f, 0.60f }, [DUB_M_ZAP] = { 0.50f, 0.40f, 0.50f },
@@ -50,6 +51,7 @@ static const struct { uint8_t machine, variant; } quick[6] = {
 static const char *const hit_word[DUB_M_COUNT] = { "WHEEOO!", "DOOOM!", "PEW!", "WHOOP!", "WOOOO!", "KRRANG!", "BEEP!" };
 static const char *const bank_word[16] = { "WHEEOO!", "NEE-NAW!", "WHOOP!", "PEEOOW!", "BLUB!", "TRRR!", "ALARM!", "WOOOO!",
                                            "DOOM!", "DOOOM!", "WHOOP!", "PEW!", "ZAP!", "SPLASH!", "WHOOSH!", "BLIP!" };
+#endif
 /* DESK: a name only the desk has a knob for */
 #if DUBIFY_TECHNO
 #define DESK(name) ""
@@ -152,7 +154,9 @@ static uint32_t kill_since[3], hold_since, tap_at, tap_first, frame_at, word_unt
 static uint8_t page, bank, division, synced, big, big_step, phaser_on;
 static uint8_t greeted, clean, studio, bt_playing, taps;
 static uint8_t kill_latched[3], kill_down[3], hold_latched, hold_down, band_next, beams;
+#if !DUBIFY_TECHNO                                 /* the desk's sounds on the keys */
 static uint8_t sound_machine[27], sound_variant[27];
+#endif
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
@@ -325,6 +329,7 @@ static void set_clean(int on, uint32_t now)
     ui.clean = clean;
     say(clean ? "CLEAN!" : "DUB!", clean ? UI_WORD_ECHO : UI_WORD_HIT, now);
 }
+#if !DUBIFY_TECHNO                                 /* the desk's sounds on the keys */
 static void sound(unsigned key, int machine, int variant, int on, uint32_t now)
 {
     if (on) {
@@ -349,9 +354,12 @@ static void sound(unsigned key, int machine, int variant, int on, uint32_t now)
         }
     }
 }
+#endif
 static void release_all(uint32_t now)
 {
-#if !DUBIFY_TECHNO
+#if DUBIFY_TECHNO
+    (void)now;
+#else
     for (unsigned k = 0; k < 27; ++k) sound(k, 0, 0, 0, now);
 #endif
     dub_throw(&dubify_dub, 0); dub_cut(&dubify_dub, 0); dub_push(&dubify_dub, 0);
@@ -430,11 +438,11 @@ static void paint(uint16_t *band, uint32_t now)
 void dubify_init(void)
 {
     static const float start[V_COUNT] = {
-        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = 0.65f,
+        [V_DSEND] = 0.0f, [V_FEEDBACK] = 0.40f, [V_DREV] = 0.0f, [V_TONE] = 0.45f, [V_WOW] = 0.3f, [V_ELEVEL] = DUBIFY_TECHNO ? 0.85f : 0.65f,
         [V_E2R] = 0.1f, [V_RDECAY] = 0.5f, [V_RTONE] = 0.5f, [V_RLEVEL] = 0.7f, [V_PHASER] = 0.7f,
         [V_MLEVEL] = 0.7f, [V_MSEND] = 0.55f, [V_MREV] = 0.15f, [V_DLEVEL] = 1.0f,
 #if DUBIFY_TECHNO
-        [V_ELEVEL] = 0.85f, [V_LTONE] = 0.5f, [V_BTONE] = 0.5f, [V_LHATS] = 0.5f, [V_LKICK] = 0.5f, [V_LBASS] = 0.5f, [V_LLEAD] = 0.5f,
+        [V_LTONE] = 0.5f, [V_BTONE] = 0.5f, [V_LHATS] = 0.5f, [V_LKICK] = 0.5f, [V_LBASS] = 0.5f, [V_LLEAD] = 0.5f,
         [V_DENSITY] = 1.0f, [V_DRIFT] = 0.35f,
 #endif
     };
@@ -455,7 +463,7 @@ void dubify_init(void)
     rate_hz = 100.0f; last_call = frame_at = bt_at = tap_at = tap_first = 0; taps = 0;
     sync_time();
 #if DUBIFY_TECHNO                                  /* the room is loaded by the panel's first passes, once the engine is up */
-    room = room_want = STUDIO_HOME; room_pending = 0; was_playing = 0; room_loaded = 0; load_at = 0; muted = 0; auto_on = 0; stage = 0; bar_count = 0; track_down = 0; break_on = 0; density = 8;
+    studio = STUDIO_HOME; room = room_want = STUDIO_HOME; room_pending = 0; was_playing = 0; room_loaded = 0; load_at = 0; muted = 0; auto_on = 0; stage = 0; bar_count = 0; track_down = 0; break_on = 0; density = 8;
     for (unsigned v = 0; v < V_COUNT; ++v) apply(v);
     ui.skin = STUDIO_HOME;
 #else
