@@ -285,6 +285,8 @@ static void make_room(const float *m, uint32_t since, unsigned music_sent, uint3
     float fall = 1.0f - dt / tau;                                      /* div: tau is at least 400 */
     wet_env = wet > wet_env ? wet : wet_env * fall;
     top_env = top > top_env ? top : top_env * (1.0f - dt * (1.0f / 1500.0f));
+    if (wet_env < 1e-6f) wet_env = 0.0f;                               /* silence is zero, not ever smaller numbers */
+    if (top_env < 1e-6f) top_env = 0.0f;
     float over = wet_env / (top_env + 0.003f) - ROOM_FROM;             /* div: at least 0.003 */
     if (over < 0.0f) over = 0.0f;
     float want = 1.0f / (1.0f + ROOM_K * over);                        /* div: at least 1 */
