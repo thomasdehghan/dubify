@@ -1,0 +1,41 @@
+Downloading WASI SDK 27 (518 MiB). Set FM1_WASI_SDK to reuse an extracted compiler.
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+
+  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0
+
+  0      0   0      0   0      0      0      0           00:02              0
+ 20 517.6M  20 107.0M   0      0 32.21M      0   00:16   00:03   00:13 107.1M
+ 49 517.6M  49 255.4M   0      0 59.07M      0   00:08   00:04   00:04 127.7M
+ 76 517.6M  76 394.2M   0      0 74.07M      0   00:06   00:05   00:01 131.4M
+100 517.6M 100 517.6M   0      0 85.43M      0   00:06   00:06         131.4M
+100 517.6M 100 517.6M   0      0 85.43M      0   00:06   00:06         131.4M
+100 517.6M 100 517.6M   0      0 85.43M      0   00:06   00:06         131.4M
+Compile the browser application
+Preview: build/preview/index.html
+Build FM1 Official Open V01
+Compile app/audio_output.c
+Compile app/board/audio.c
+Compile app/board/device.c
+Compile app/board/panel.c
+Compile app/dubify/desk.c
+Compile app/dubify/dub_setup.c
+Compile app/dubify/dub.c
+Compile app/dubify/dubify.c
+Compile app/dubify/gfx.c
+Compile app/dubify/ui.c
+Compile app/fm_factory.c
+Compile app/fm_library.c
+Compile app/midi_router.c
+Compile app/presets.c
+Compile app/project.c
+Compile app/samples.c
+Compile app/screen.c
+Compile app/transfer.c
+Link dx7 using prebuilt FM1 SDK
+FM1: 453080 bytes app image; SRAM/BLE/USB checks passed
+Offline package fits 1 MiB: image 471040, VM 32768, user 536576 bytes
+Integrated FM1 workbench: D:\a\dubify\dubify\build\official-web\FM1-Official-Open-Source.html
+Firmware: D:\a\dubify\dubify\build\dx7\sdk.elf

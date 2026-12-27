@@ -1,0 +1,1 @@
+RAM picture: the same as the confirmed firmware (407 pieces, sections .ram0_bss 01c16e98 262736; .ram0_data 01c00000 93848)

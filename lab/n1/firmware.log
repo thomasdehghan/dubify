@@ -1,0 +1,100 @@
+Build FM1 Official Open V01
+Compile app/audio_output.c
+Compile app/board/audio.c
+Compile app/board/device.c
+Compile app/board/panel.c
+Compile app/dubify/desk.c
+Compile app/dubify/dub.c
+Compile app/dubify/dubify.c
+Compile app/dubify/gfx.c
+Compile app/dubify/ui.c
+Compile app/fm_factory.c
+Compile app/fm_library.c
+Compile app/midi_router.c
+Compile app/presets.c
+Compile app/project.c
+Compile app/samples.c
+Compile app/screen.c
+Compile app/transfer.c
+Link dx7 using prebuilt FM1 SDK
+FM1: 451740 bytes app image; SRAM/BLE/USB checks passed
+Offline package fits 1 MiB: image 471040, VM 32768, user 536576 bytes
+Firmware: D:\a\dubify\dubify\build\dx7\sdk.elf
+dubify app image: 451740 bytes (limit 453921), heap 165804
+  .text                          357152 False
+  .ram0_data                      94556 False
+  .ram0_bss                      263180 True
+  .boot_info                         52 False
+  .cache_ram_data                    32 False
+largest symbols:
+0202a35c 000004e8 t ufw_head_check
+01c1a260 000004f0 b profile_bredr_profile
+02040264 000004fa t lmp_event_handler
+01c4d7a0 00000500 b arpeggio
+0203688a 00000520 t mult_slave_or_master_event_enter
+02033c80 00000550 t le_hw_ioctrl
+0200a2a6 00000574 t connectivity_event_handle
+0200ddc0 00000578 t __regs_push
+01c0e220 0000059a n PSG_mix
+0202c57e 000005bc W free
+0200cd9e 000005de t usb_control_transfer
+01c4e1a0 00000600 b sources
+01c11354 00000610 n configure
+02049bc6 00000616 t l2cap_run
+01c35720 0000061e b output
+0202ab90 00000640 t single_bank_update_loop
+01c350c0 00000660 b events
+0204d1d6 00000694 t hci_event_handler
+02055bf0 000006b2 t gatt_client_att_packet_handler
+01c0b330 000006fa n dx7synth_keydown
+0204c862 00000700 t l2cap_packet_handler
+020430f6 00000732 t connection_rx_handler
+01c420e0 00000800 b decoder_pcm
+01c13ddc 00000800 n dx7_sin_exp_table
+01c145dc 00000800 n dx7_sin_log_table
+01c50ac0 00000800 b pattern
+01c1c2c0 00000800 b receive
+01c1bac0 00000800 b transmit
+02029530 00000800 t wl_rfd_ram_lut
+02028cfc 00000800 t wl_rfd_ram_lut_40M
+0204ef68 00000832 t user_operation_control
+01c19a28 00000838 b profile_bredr_pool_hdl
+01c07246 00000846 n render
+02022ec8 000008a8 t ui_mid_bits
+0203e0ac 000008b2 t lmp_slave_machine
+01c09792 000008ba n low_power_enter_and_exit
+02007314 00000914 T groove_transfer_poll
+01c0f69c 0000095a n bass303_render
+02016118 00000a0a t att_handle_request
+020529f4 00000aa0 t sm_run
+01c0bd52 00000af0 n synth_dx7_render
+0203ecca 00000b28 t lmp_master_machine
+01c4a4c0 00000c00 b fm1_transport_record_pcm
+01c498a0 00000c00 b fm1_transport_usb_pcm
+01c47d20 00000c3c b inputs
+02014274 00000cae t wf_phy_init
+02026d44 00000e10 t polar_a
+0202b5bc 00000fc2 W malloc
+01c51d40 00000fe0 b undo
+01c32000 00001000 b record
+01c4c020 00001004 b freq_lut_storage.0
+01c1715c 00001064 b bd_base
+01c1221a 00001220 n render
+02021ac0 0000122f t ui_big_bits
+0204550c 00001318 t bredr_rx_irq_handler
+020316fe 00001474 t bt_rf_init
+02026620 00001534 t .L_MergedGlobals.130
+0201ff20 000015e0 t ballast
+0203bbfc 000015e2 t lmp_acl_c_handler
+01c33000 00001e00 b .L_MergedGlobals.129
+01c33000 00001e00 b band
+01c4eac0 00002000 b scratch
+01c306f0 00002910 b .L_MergedGlobals
+02023bb0 00002915 t factory_packed
+02001880 00002938 t dubify_control
+01c00cb8 00003392 N fm1_output_mix
+01c2c6e8 00004000 b factory_raw
+01c428e0 00004000 b fm1_transport_bt_pcm
+01c361e0 0000bec0 b fm1_fx_states
+01c1cac4 0000fc04 b dubify_dub
+package: D:\a\dubify\dubify\build\dx7\generated\FM1_OFFICIAL_OPEN.fwsc  492084 bytes  sha256 4FCB610319A75BD08516256FC58ED0D2982E65918A85A020022C4B0BB14CFF27

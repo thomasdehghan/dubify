@@ -1,0 +1,48 @@
+Downloading WASI SDK 27 (518 MiB). Set FM1_WASI_SDK to reuse an extracted compiler.
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+
+  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0
+
+  0      0   0      0   0      0      0      0                              0
+  7 517.6M   7 40.07M   0      0 25.55M      0   00:20   00:01   00:19 40.08M
+ 18 517.6M  18 94.32M   0      0 36.70M      0   00:14   00:02   00:12 47.12M
+ 28 517.6M  28 150.1M   0      0 41.38M      0   00:12   00:03   00:09 49.07M
+ 38 517.6M  38 198.4M   0      0 42.87M      0   00:12   00:04   00:08 48.88M
+ 44 517.6M  44 230.3M   0      0 40.92M      0   00:12   00:05   00:07 45.52M
+ 52 517.6M  52 270.0M   0      0 40.47M      0   00:12   00:06   00:06 45.05M
+ 60 517.6M  60 313.4M   0      0 40.85M      0   00:12   00:07   00:05 42.94M
+ 69 517.6M  69 360.5M   0      0 41.57M      0   00:12   00:08   00:04 41.70M
+ 79 517.6M  79 410.0M   0      0 42.29M      0   00:12   00:09   00:03 41.75M
+ 87 517.6M  87 450.6M   0      0 42.13M      0   00:12   00:10   00:02 43.48M
+ 98 517.6M  98 510.0M   0      0 43.43M      0   00:11   00:11         47.32M
+100 517.6M 100 517.6M   0      0 43.64M      0   00:11   00:11         47.32M
+100 517.6M 100 517.6M   0      0 43.64M      0   00:11   00:11         47.32M
+100 517.6M 100 517.6M   0      0 43.64M      0   00:11   00:11         47.32M
+Compile the browser application
+Preview: build/preview/index.html
+Build FM1 Official Open V01
+Compile app/audio_output.c
+Compile app/board/audio.c
+Compile app/board/device.c
+Compile app/board/panel.c
+Compile app/dubify/desk.c
+Compile app/dubify/dub.c
+Compile app/dubify/dubify.c
+Compile app/dubify/gfx.c
+Compile app/dubify/ui.c
+Compile app/fm_factory.c
+Compile app/fm_library.c
+Compile app/midi_router.c
+Compile app/presets.c
+Compile app/project.c
+Compile app/samples.c
+Compile app/screen.c
+Compile app/transfer.c
+Link dx7 using prebuilt FM1 SDK
+FM1: 451740 bytes app image; SRAM/BLE/USB checks passed
+Offline package fits 1 MiB: image 471040, VM 32768, user 536576 bytes
+Integrated FM1 workbench: D:\a\dubify\dubify\build\official-web\FM1-Official-Open-Source.html
+Firmware: D:\a\dubify\dubify\build\dx7\sdk.elf
