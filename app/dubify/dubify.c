@@ -50,15 +50,22 @@ static const struct { uint8_t machine, variant; } quick[6] = {
 static const char *const hit_word[DUB_M_COUNT] = { "WHEEOO!", "DOOOM!", "PEW!", "WHOOP!", "WOOOO!", "KRRANG!", "BEEP!" };
 static const char *const bank_word[16] = { "WHEEOO!", "NEE-NAW!", "WHOOP!", "PEEOOW!", "BLUB!", "TRRR!", "ALARM!", "WOOOO!",
                                            "DOOM!", "DOOOM!", "WHOOP!", "PEW!", "ZAP!", "SPLASH!", "WHOOSH!", "BLIP!" };
+/* DESK: a name only the desk has a knob for */
+#if DUBIFY_TECHNO
+#define DESK(name) ""
+#else
+#define DESK(name) name
+#endif
 static const char *const v_name[V_COUNT] = {
-    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "ECHO TONE", "ECHO WOBBLE", "ECHO LEVEL", "ECHO TO SPRING",
-    "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "MACHINE LEVEL",
-    "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE",
+    "ECHO SEND", DESK("ECHO TIME"), "FEEDBACK", "SPRING SEND", "ECHO TONE", DESK("ECHO WOBBLE"), "ECHO LEVEL", "ECHO TO SPRING",
+    "SPRING DECAY", "SPRING TONE", "SPRING LEVEL", "PHASER DEPTH", DESK("PITCH"), DESK("RATE"), DESK("DEPTH"), DESK("MACHINE LEVEL"),
+    DESK("MACHINE ECHO"), DESK("MACHINE SPRING"), DESK("MUSIC LEVEL"), "DRIVE", DESK("HISS"), DESK("ECHO DRIVE"),
     "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK LEVEL", "BASS LEVEL", "LEAD LEVEL", "" };
 static const char *const v_short[V_COUNT] = {
-    "ECHO SEND", "ECHO TIME", "FEEDBACK", "SPRING SEND", "TONE", "WOBBLE", "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
-    "PHASER DEPTH", "PITCH", "RATE", "DEPTH", "LEVEL", "MACHINE ECHO", "MACHINE SPRING", "MUSIC LEVEL", "DRIVE", "HISS", "ECHO DRIVE",
+    "ECHO SEND", DESK("ECHO TIME"), "FEEDBACK", "SPRING SEND", "TONE", DESK("WOBBLE"), "LEVEL", "TO SPRING", "DECAY", "TONE", "LEVEL",
+    "PHASER DEPTH", DESK("PITCH"), DESK("RATE"), DESK("DEPTH"), "LEVEL", DESK("MACHINE ECHO"), DESK("MACHINE SPRING"), DESK("MUSIC LEVEL"), "DRIVE", DESK("HISS"), DESK("ECHO DRIVE"),
     "LEAD TONE", "BASS TONE", "DRIFT", "DENSITY", "SWING", "KICK LENGTH", "KICK", "BASS", "LEAD", 0 };
+#undef DESK
 static const uint8_t page_button[PAGES] = { B_HOME, B_FX, B_ENV, B_LFO, B_EDIT };
 #if DUBIFY_TECHNO
 static const uint8_t page_value[PAGES][4] = {
@@ -207,12 +214,14 @@ static void apply(unsigned v)
     case V_RTONE: dub_set(d, DUB_P_REV_TONE, val[v]); break;
     case V_RLEVEL: dub_set(d, DUB_P_REV_LEVEL, clean ? 0.0f : val[v]); break;
     case V_PHASER: dub_set(d, DUB_P_PHASER, phaser_on && !clean ? val[v] : 0.0f); break;
+#if !DUBIFY_TECHNO
     case V_PITCH: case V_RATE: case V_DEPTH:
         /* one set of knobs for whatever is on the keys: every machine moves from its own
          * middle; the reed takes its pitch from the knob when a key goes down */
         for (int m = 0; m <= DUB_M_TONE; ++m)
             if (m != DUB_M_CRASH) dub_knob(d, m, (int)(v - V_PITCH), clamp01(machine_mid[m][v - V_PITCH] + val[v] - 0.5f));
         break;
+#endif
     case V_MLEVEL: dub_set(d, DUB_P_MACH_LEVEL, val[v]); break;
     case V_MSEND: dub_set(d, DUB_P_MACH_ECHO, clean ? 0.0f : val[v]); break;
     case V_MREV: dub_set(d, DUB_P_MACH_REV, clean ? 0.0f : val[v]); break;
@@ -342,7 +351,9 @@ static void sound(unsigned key, int machine, int variant, int on, uint32_t now)
 }
 static void release_all(uint32_t now)
 {
+#if !DUBIFY_TECHNO
     for (unsigned k = 0; k < 27; ++k) sound(k, 0, 0, 0, now);
+#endif
     dub_throw(&dubify_dub, 0); dub_cut(&dubify_dub, 0); dub_push(&dubify_dub, 0);
     for (int b = 0; b < 3; ++b) kill_down[b] = 0;
     hold_down = 0;

@@ -144,7 +144,7 @@ static const kept keep_pad[] __attribute__((used)) = { (kept)dub_pad_code };
  * the arrangement of M-VAVE's own builds. The build fails if it is not (file LAYOUT).
  * When the code grows, take the same number of bytes away here. */
 #if DUBIFY_TECHNO
-#define DUBIFY_BALLAST 1600        /* the techno machine's panel and rooms are larger than the desk's */
+#define DUBIFY_BALLAST 16          /* the techno machine's panel and rooms take the room the desk leaves */
 #else
 #define DUBIFY_BALLAST 5600
 #endif

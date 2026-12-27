@@ -230,43 +230,31 @@ struct tk_pair { uint8_t level, coarse, mod, ratio, fine, detune; };
 struct tk_voice {
     uint8_t attack, decay, sustain, release, mdecay, msustain, feedback, lfo;   /* lfo: speed in the high half, pitch depth in the low */
     struct tk_pair pair[3];
-    uint8_t algorithm, touch, bright, sway;      /* DX7 algorithm; velocity to loudness and to brightness; pitch sensitivity to the LFO */
 };
-_Static_assert(sizeof(struct tk_voice) == 30, "the voices take the place, byte for byte, of the demo songs' voices in RAM");
-/* The engine reads voices from RAM while it writes flash. These two tables are exactly as
- * large as the demo songs' two, and the two short ones stand in for two of theirs, so the
- * closed engine behind them stays where it is in the firmware confirmed on a real FM-1
- * (file RAMLAYOUT). */
-static FM1_DSP_DATA const char fm_names[FM1_FM_FACTORY_PROGRAMS][11] = {
-    "TOK       ", "BLEEP     ", "BELL      ", "STAB      ", "DRONE     ", "HOLLOW    ", "METAL     ", "ACID      ",
-    "SUB       ", "GLASS     ", "HORN      ", "NOISE     ", "PING      ", "ORGAN     ", "WASP      ", "AIR       "
+/* The voices are read by the control task when a room is built, so they can live in flash. */
+static const struct tk_voice voices[FM_VOICES] = {
+    /* TOK    */ { 99, 61, 0, 61, 70, 0, 3, 0x00, { { 99, 1, 86, 1, 41, 7 }, { 99, 2, 74, 3, 0, 7 }, { 94, 1, 0, 1, 0, 7 } } },
+    /* BLEEP  */ { 99, 56, 0, 56, 60, 30, 0, 0x00, { { 99, 1, 68, 2, 0, 7 }, { 99, 2, 50, 1, 0, 8 }, { 90, 1, 0, 1, 0, 6 } } },
+    /* BELL   */ { 99, 44, 0, 44, 50, 20, 0, 0x00, { { 99, 1, 80, 3, 51, 7 }, { 92, 2, 64, 7, 9, 6 }, { 80, 3, 48, 11, 0, 8 } } },
+    /* STAB   */ { 99, 52, 0, 53, 54, 50, 6, 0x00, { { 99, 1, 90, 1, 0, 5 }, { 96, 1, 86, 1, 0, 9 }, { 90, 2, 80, 1, 0, 7 } } },
+    /* DRONE  */ { 46, 30, 96, 40, 30, 80, 0, 0x00, { { 99, 1, 58, 1, 0, 5 }, { 97, 1, 50, 2, 0, 9 }, { 90, 0, 36, 1, 0, 7 } } },
+    /* HOLLOW */ { 52, 34, 92, 44, 36, 70, 0, 0x00, { { 99, 1, 66, 2, 0, 6 }, { 96, 1, 58, 2, 0, 8 }, { 88, 1, 40, 3, 0, 7 } } },
+    /* METAL  */ { 60, 40, 96, 46, 40, 60, 2, 0x21, { { 99, 2, 56, 7, 11, 7 }, { 94, 3, 50, 5, 41, 6 }, { 86, 1, 44, 9, 23, 8 } } },
+    /* ACID   */ { 99, 54, 0, 54, 56, 50, 7, 0x00, { { 99, 1, 92, 1, 0, 7 }, { 90, 1, 82, 1, 0, 9 }, { 96, 1, 90, 1, 0, 7 } } },
+    /* SUB    */ { 99, 55, 0, 55, 64, 0, 0, 0x00, { { 99, 1, 40, 1, 0, 7 }, { 99, 1, 0, 1, 0, 7 }, { 0, 1, 0, 1, 0, 7 } } },
+    /* GLASS  */ { 99, 55, 0, 55, 62, 20, 0, 0x00, { { 99, 1, 72, 5, 0, 7 }, { 92, 2, 58, 3, 0, 8 }, { 80, 3, 36, 1, 0, 7 } } },
+    /* HORN   */ { 40, 28, 96, 38, 26, 86, 4, 0x00, { { 99, 1, 70, 1, 0, 4 }, { 97, 1, 66, 1, 0, 10 }, { 88, 0, 50, 1, 0, 7 } } },
+    /* NOISE  */ { 99, 61, 0, 61, 60, 70, 7, 0x00, { { 0, 1, 0, 1, 0, 7 }, { 0, 1, 0, 1, 0, 7 }, { 99, 3, 99, 13, 37, 7 } } },
+    /* PING   */ { 99, 43, 0, 43, 58, 0, 0, 0x00, { { 99, 1, 56, 1, 0, 7 }, { 90, 2, 30, 1, 0, 9 }, { 80, 1, 0, 1, 0, 5 } } },
+    /* ORGAN  */ { 99, 53, 0, 53, 80, 0, 0, 0x00, { { 99, 1, 50, 4, 0, 7 }, { 92, 2, 0, 1, 0, 7 }, { 80, 3, 0, 1, 0, 7 } } },
+    /* WASP   */ { 70, 36, 90, 50, 40, 84, 7, 0x16, { { 99, 1, 80, 1, 0, 6 }, { 90, 1, 60, 1, 0, 9 }, { 94, 1, 76, 2, 0, 8 } } },
+    /* AIR    */ { 38, 26, 94, 36, 24, 76, 0, 0x11, { { 99, 1, 40, 1, 0, 5 }, { 95, 1, 34, 3, 0, 9 }, { 88, 2, 30, 1, 0, 7 } } },
 };
-static FM1_DSP_DATA const uint8_t stand_in_a[6] __attribute__((used)) = { 0 }, stand_in_b[6] __attribute__((used)) = { 0 };
-#define VOICE 4, 1, 3, 3
-static FM1_DSP_DATA const struct tk_voice voices[FM_VOICES] = {
-    /* TOK    */ { 99, 61, 0, 61, 70, 0, 3, 0x00, { { 99, 1, 86, 1, 41, 7 }, { 99, 2, 74, 3, 0, 7 }, { 94, 1, 0, 1, 0, 7 } }, VOICE },
-    /* BLEEP  */ { 99, 56, 0, 56, 60, 30, 0, 0x00, { { 99, 1, 68, 2, 0, 7 }, { 99, 2, 50, 1, 0, 8 }, { 90, 1, 0, 1, 0, 6 } }, VOICE },
-    /* BELL   */ { 99, 44, 0, 44, 50, 20, 0, 0x00, { { 99, 1, 80, 3, 51, 7 }, { 92, 2, 64, 7, 9, 6 }, { 80, 3, 48, 11, 0, 8 } }, VOICE },
-    /* STAB   */ { 99, 52, 0, 53, 54, 50, 6, 0x00, { { 99, 1, 90, 1, 0, 5 }, { 96, 1, 86, 1, 0, 9 }, { 90, 2, 80, 1, 0, 7 } }, VOICE },
-    /* DRONE  */ { 46, 30, 96, 40, 30, 80, 0, 0x00, { { 99, 1, 58, 1, 0, 5 }, { 97, 1, 50, 2, 0, 9 }, { 90, 0, 36, 1, 0, 7 } }, VOICE },
-    /* HOLLOW */ { 52, 34, 92, 44, 36, 70, 0, 0x00, { { 99, 1, 66, 2, 0, 6 }, { 96, 1, 58, 2, 0, 8 }, { 88, 1, 40, 3, 0, 7 } }, VOICE },
-    /* METAL  */ { 60, 40, 96, 46, 40, 60, 2, 0x21, { { 99, 2, 56, 7, 11, 7 }, { 94, 3, 50, 5, 41, 6 }, { 86, 1, 44, 9, 23, 8 } }, VOICE },
-    /* ACID   */ { 99, 54, 0, 54, 56, 50, 7, 0x00, { { 99, 1, 92, 1, 0, 7 }, { 90, 1, 82, 1, 0, 9 }, { 96, 1, 90, 1, 0, 7 } }, VOICE },
-    /* SUB    */ { 99, 55, 0, 55, 64, 0, 0, 0x00, { { 99, 1, 40, 1, 0, 7 }, { 99, 1, 0, 1, 0, 7 }, { 0, 1, 0, 1, 0, 7 } }, VOICE },
-    /* GLASS  */ { 99, 55, 0, 55, 62, 20, 0, 0x00, { { 99, 1, 72, 5, 0, 7 }, { 92, 2, 58, 3, 0, 8 }, { 80, 3, 36, 1, 0, 7 } }, VOICE },
-    /* HORN   */ { 40, 28, 96, 38, 26, 86, 4, 0x00, { { 99, 1, 70, 1, 0, 4 }, { 97, 1, 66, 1, 0, 10 }, { 88, 0, 50, 1, 0, 7 } }, VOICE },
-    /* NOISE  */ { 99, 61, 0, 61, 60, 70, 7, 0x00, { { 0, 1, 0, 1, 0, 7 }, { 0, 1, 0, 1, 0, 7 }, { 99, 3, 99, 13, 37, 7 } }, VOICE },
-    /* PING   */ { 99, 43, 0, 43, 58, 0, 0, 0x00, { { 99, 1, 56, 1, 0, 7 }, { 90, 2, 30, 1, 0, 9 }, { 80, 1, 0, 1, 0, 5 } }, VOICE },
-    /* ORGAN  */ { 99, 53, 0, 53, 80, 0, 0, 0x00, { { 99, 1, 50, 4, 0, 7 }, { 92, 2, 0, 1, 0, 7 }, { 80, 3, 0, 1, 0, 7 } }, VOICE },
-    /* WASP   */ { 70, 36, 90, 50, 40, 84, 7, 0x16, { { 99, 1, 80, 1, 0, 6 }, { 90, 1, 60, 1, 0, 9 }, { 94, 1, 76, 2, 0, 8 } }, VOICE },
-    /* AIR    */ { 38, 26, 94, 36, 24, 76, 0, 0x11, { { 99, 1, 40, 1, 0, 5 }, { 95, 1, 34, 3, 0, 9 }, { 88, 2, 30, 1, 0, 7 } }, VOICE },
-};
-#undef VOICE
 static void tk_voice(uint8_t p[156], unsigned tone)
 {
     const struct tk_voice *sound = &voices[tone];
     memset(p, 0, 156);
-    memcpy(p + 145, fm_names[tone], 10);
+    memcpy(p + 145, "HYPNOTIFY ", 10);
     for (unsigned op = 0; op < 6; ++op) {
         uint8_t *v = p + 21 * op;
         const struct tk_pair *pair = &sound->pair[op / 2];
@@ -276,16 +264,16 @@ static void tk_voice(uint8_t p[156], unsigned tone)
         v[3] = sound->release;
         v[4] = 99; v[5] = v[6] = carrier ? sound->sustain : sound->msustain;
         v[8] = 50; v[10] = carrier ? 8 : 18; v[13] = 1;
-        v[15] = carrier ? sound->touch : sound->bright;
+        v[15] = carrier ? 1 : 3;
         v[16] = carrier ? pair->level : pair->mod;
         v[18] = carrier ? pair->coarse : pair->ratio;
         v[19] = carrier ? 0 : pair->fine; v[20] = pair->detune;
     }
     for (unsigned i = 126; i < 130; ++i) p[i] = 99;
     for (unsigned i = 130; i < 134; ++i) p[i] = 50;
-    p[134] = sound->algorithm; p[135] = sound->feedback;
+    p[134] = 4; p[135] = sound->feedback;
     p[136] = 1; p[137] = (uint8_t)((sound->lfo >> 4) * 6U); p[139] = (uint8_t)((sound->lfo & 15U) * 6U);
-    p[141] = 1; p[142] = 4; p[143] = sound->lfo ? sound->sway : 0;
+    p[141] = 1; p[142] = 4; p[143] = sound->lfo ? 3 : 0;
     p[144] = 24; p[155] = 63;
 }
 /* An 808 kit for one of the three drum tracks: only that track's drums sound. */

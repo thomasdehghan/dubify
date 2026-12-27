@@ -329,7 +329,11 @@ static void word(gfx_t *g, const ui_state *s)
     if (!s->word) return;
     int cx = place[s->word_slot & 3][0], cy = place[s->word_slot & 3][1];
     int k = s->word_age < 3 ? grow[s->word_age] : 100;
+#if DUBIFY_TECHNO                                  /* no lettering of its own yet: the name in the big letters */
+    const gfx_font *f = gfx_text_width(&ui_big, s->word) > 150 ? &ui_mid : &ui_big;
+#else
     const gfx_font *f = s->word_kind == UI_WORD_NAME ? &ui_name : gfx_text_width(&ui_big, s->word) > 150 ? &ui_mid : &ui_big;
+#endif
     int half = gfx_text_width(f, s->word) / 2 + 24;
     if (cx < half + 2) cx = half + 2;                           /* big letters: keep the burst on the screen */
     if (cx > 238 - half) cx = 238 - half;
